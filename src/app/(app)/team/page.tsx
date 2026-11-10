@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { deleteStaffAction, inviteStaffAction, setStaffRoleAction, setStaffStatusAction } from "@/actions/admin";
+import { deleteStaffAction, inviteStaffAction, sendPasswordResetAction, setStaffRoleAction, setStaffStatusAction } from "@/actions/admin";
 import { AccessRequestsCard } from "@/components/access-requests";
 import { ActionForm, ConfirmSubmit, SubmitButton } from "@/components/forms";
 import { HelpHint } from "@/components/help";
@@ -119,7 +119,15 @@ export default async function TeamPage() {
                     <td className="px-3 py-2.5 text-muted">{formatDateTime(u.lastLoginAt)}</td>
                     <td className="px-5 py-2.5 text-right">
                       {u.id !== user.id && !u.isDeveloper ? (
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex flex-wrap items-center justify-end gap-1">
+                          {u.status === "active" ? (
+                            <ActionForm action={sendPasswordResetAction} className="text-left">
+                              <input type="hidden" name="userId" value={u.id} />
+                              <SubmitButton variant="ghost" size="xs" pendingText="Sending…" aria-label={`Send a password reset link to ${u.email}`}>
+                                Send reset link
+                              </SubmitButton>
+                            </ActionForm>
+                          ) : null}
                           {u.status !== "invited" ? (
                             <form action={setStaffStatusAction}>
                               <input type="hidden" name="userId" value={u.id} />

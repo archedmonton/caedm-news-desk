@@ -195,3 +195,37 @@ describe("authentication & authorization", () => {
     expect(actions).toEqual(["story.status_changed", "follow_up.assigned", "story.status_changed", "story.status_changed"]);
   });
 });
+
+describe("server actions", () => {
+  // Signed-out flows. Each one checks productionAccess (or devLoginAllowed) itself and reveals nothing about accounts.
+  const PUBLIC = new Set([
+    "loginAction",
+    "devLoginAction",
+    "logoutAction",
+    "acceptInviteAction",
+    "requestAccessAction",
+    "requestPasswordResetAction",
+    "resetPasswordAction",
+  ]);
+
+  it("every action outside the signed-out flows checks the signed-in user's permission", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const dir = path.resolve("src/actions");
+    const bodies = new Map<string, string>();
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".ts"))) {
+      const src = fs.readFileSync(path.join(dir, file), "utf8");
+      for (const part of src.split(/^export async function /m).slice(1)) {
+        bodies.set(part.match(/^(\w+)/)![1], part.slice(0, part.search(/^}/m)));
+      }
+    }
+    const checks = (name: string) => /requireUser\(/.test(bodies.get(name) ?? "");
+    for (const [name, body] of bodies) {
+      if (PUBLIC.has(name)) continue;
+      // A thin wrapper may delegate to another action that checks.
+      const delegates = [...body.matchAll(/await (\w+Action)\(/g)].some(([, callee]) => callee !== name && checks(callee));
+      expect(checks(name) || delegates, name).toBe(true);
+    }
+    for (const name of PUBLIC) expect([...bodies.keys()], name).toContain(name);
+  });
+});

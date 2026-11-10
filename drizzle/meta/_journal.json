@@ -29,6 +29,13 @@
       "when": 1793396489819,
       "tag": "0003_notification_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793915305902,
+      "tag": "0004_password_resets",
+      "breakpoints": true
     }
   ]
 }

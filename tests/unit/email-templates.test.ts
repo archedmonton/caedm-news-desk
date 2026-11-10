@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { resetEnvCache } from "@/lib/env";
 import { COLORS } from "@/lib/notify/templates/layout";
-import { renderAccessRequest, renderAlert, renderDigest, renderInvite, renderPasswordChanged, type EmailStory } from "@/lib/notify/templates/emails";
+import {
+  renderAccessRequest,
+  renderAlert,
+  renderDigest,
+  renderInvite,
+  renderPasswordChanged,
+  renderPasswordReset,
+  type EmailStory,
+} from "@/lib/notify/templates/emails";
 
 const NOW = Date.parse("2026-10-30T15:00:00Z");
 const APP = "https://newsdesk.example.org";
@@ -67,7 +75,20 @@ const all = () => ({
     appUrl: APP,
   }).html,
   security: renderPasswordChanged({ name: "Maria", when: NOW, otherSessionsEnded: 1, appUrl: APP, supportEmail: "help@caedm.ca" }).html,
+  reset: reset().html,
+  resetNotice: renderPasswordChanged({ name: "Maria", when: NOW, otherSessionsEnded: 2, appUrl: APP, supportEmail: "help@caedm.ca", method: "reset" }).html,
 });
+
+const reset = (requestedBy: string | null = null) =>
+  renderPasswordReset({
+    name: "Maria Santos",
+    email: "maria.santos@caedm.ca",
+    resetUrl: `${APP}/reset-password/EXAMPLE-TOKEN-NOT-REAL`,
+    expiresAt: NOW + 3600_000,
+    requestedBy,
+    appUrl: APP,
+    supportEmail: "help@caedm.ca",
+  });
 
 describe("email templates", () => {
   const saved = process.env.APP_URL;
@@ -130,5 +151,15 @@ describe("email templates", () => {
   it("links the brief's settings to Notifications & alerts and access requests to Team management", () => {
     expect(all().brief).toContain(`${APP}/notifications#brief`);
     expect(all().access).toContain(`${APP}/team`);
+  });
+
+  it("draws the reset button on a table cell, and says how long the link works and who sent it", () => {
+    const { html, text, subject } = reset();
+    expect(subject).toBe("Reset your News Desk password");
+    expect(html.match(/<td[^>]*bgcolor="#860038"[^>]*>\s*<a [^>]*>([^<]+)<\/a>/)?.[1]).toBe("Choose a new password");
+    expect(html).toContain("works once");
+    expect(text).toContain(`${APP}/reset-password/EXAMPLE-TOKEN-NOT-REAL`);
+    expect(text).toContain("Someone, hopefully you, asked to reset");
+    expect(reset("Ruban Peppin").text).toContain("Ruban Peppin, a News Desk administrator, sent you this link");
   });
 });

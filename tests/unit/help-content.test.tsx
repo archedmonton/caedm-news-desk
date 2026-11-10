@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { contextFor, HELP_CONTEXTS, HELP_TOPICS, type HelpTopic } from "@/components/help-content";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth/password";
+import { RESET_TTL_MS } from "@/lib/auth/password-reset";
 import { INVITE_TTL_MS, LOCK_MS, MAX_FAILED } from "@/lib/auth/users";
 import { MAX_BACKOFF_MINUTES } from "@/lib/ingest/collector";
 import { BRIEF_NOW_GUARD_MS } from "@/lib/notify/digest";
@@ -66,9 +67,10 @@ describe("contextual help", () => {
     expect(text("send-now")).toContain("one per minute");
   });
 
-  it("explains how to recover a forgotten password in a way the app allows", () => {
-    // Inviting an active account is refused, so administrators must disable it first.
-    expect(text("staff-actions")).toMatch(/Disable.*then send them a new invitation/);
-    expect(text("forgot-password")).toContain("Ask a News Desk administrator");
+  it("explains self-service and administrator password resets with the enforced limits", () => {
+    expect(text("forgot-password")).toContain(`works once, for ${RESET_TTL_MS / 60_000} minutes`);
+    expect(text("staff-actions")).toContain(`Send reset link emails them a one-time link to choose a new password. It works for ${RESET_TTL_MS / 60_000} minutes`);
+    expect(text("reset-link")).toContain(`at least ${MIN_PASSWORD_LENGTH} characters`);
+    expect(contextFor("/x", "reset-password").heading).toBe("Choosing a new password");
   });
 });

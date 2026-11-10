@@ -58,7 +58,7 @@ test("a ? beside a feature opens Help at that feature, ahead of the page's other
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Help: Changing someone's access" }).click();
   await expect(focused.getByRole("heading", { name: "Changing someone's access" })).toBeVisible();
-  await expect(focused).toContainText("Disable, then send them a new invitation");
+  await expect(focused).toContainText("Send reset link emails them a one-time link");
 });
 
 test("members see help for what they can do, without admin-only hints", async ({ page }) => {
@@ -71,13 +71,13 @@ test("members see help for what they can do, without admin-only hints", async ({
   await expect(page.getByRole("button", { name: "Help: Changing a story's priority" })).toHaveCount(0);
 });
 
-test("sign-in explains what to do about a forgotten password", async ({ page }) => {
-  await page.goto("/login");
+test("the forgot-password page has its own help", async ({ page }) => {
+  await page.goto("/forgot-password");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Forgot your password?" }).click();
+  await page.getByRole("button", { name: "Help", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.locator("section[aria-current='true']").getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
-  await expect(dialog).toContainText("Ask a News Desk administrator");
+  await expect(dialog.getByRole("heading", { name: "Help: Forgot your password?" })).toBeVisible();
+  await expect(dialog).toContainText("The link works once, for 60 minutes");
 });
 
 test("the invitation page has its own help, even when the link can't be used", async ({ page }) => {

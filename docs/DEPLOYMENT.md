@@ -130,6 +130,12 @@ credentials are never logged.
 Migration `0003_notification_claims` adds `notifications.claimed_at` and, once, marks old `pending` rows and
 timeout failures as `unknown`, so the first refresh after deploy can't resend emails that were already delivered.
 
+## Password reset (since migration 0004)
+
+Migration `0004_password_resets` adds one table, `password_resets`. It's additive: nothing existing is changed, and
+it runs on the next deploy like the others. Reset links use `APP_URL`, which must be the public HTTPS address.
+Resets, like sign-in, stay disabled until the production access gate is open.
+
 ## Production readiness checklist
 
 - [ ] Vercel non-profit/in-house use confirmed in writing by Vercel

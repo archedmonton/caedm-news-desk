@@ -390,8 +390,8 @@ const TOPICS = {
           <strong>Delete</strong> removes the account permanently. Their follow-ups become unassigned; their notes and history are kept.
         </li>
         <li>
-          <strong>Forgotten password?</strong> Choose <strong>Disable</strong>, then send them a new invitation from the form above. They create a new
-          password and keep all their history.
+          <strong>Send reset link</strong> emails them a one-time link to choose a new password. It works for 60 minutes. You never see the link or
+          their password. People can also do this themselves from <em>Forgot your password?</em> on the sign-in page.
         </li>
         <li>You can&apos;t change or delete your own account, and the developer account is protected.</li>
       </List>
@@ -431,6 +431,9 @@ const TOPICS = {
       <List>
         <li>Use at least 12 characters. A short sentence is easy to remember and hard to guess.</li>
         <li>Changing it signs you out everywhere else, and you get a security email confirming the change.</li>
+        <li>
+          Forgotten it? Use <strong>Forgot your password?</strong> on the sign-in page.
+        </li>
         <li>After 5 incorrect sign-in attempts, the account is locked for 15 minutes.</li>
       </List>
     ),
@@ -440,11 +443,27 @@ const TOPICS = {
     body: (
       <List>
         <li>
-          Ask a News Desk administrator. They can send you a new invitation, and its link lets you create a new password. Your stories, notes and
-          follow-ups are kept.
+          Choose <strong>Forgot your password?</strong> on the sign-in page and enter your work email. We email you a link to choose a new password.
         </li>
-        <li>Locked out after too many attempts? Wait 15 minutes and try again.</li>
-        <li>No administrator available? Contact the developer, listed below.</li>
+        <li>The link works once, for 60 minutes. Asking again replaces the earlier link, so always use the newest email.</li>
+        <li>No email after a few minutes? Check your junk folder. Only the address you sign in with can receive the link.</li>
+        <li>
+          Locked out after too many attempts? Wait 15 minutes, or reset your password: that also clears the lock.
+        </li>
+        <li>Still stuck? An administrator can send you a reset link from Team management, or contact the developer, listed below.</li>
+      </List>
+    ),
+  },
+  "reset-link": {
+    title: "Choosing a new password",
+    body: (
+      <List>
+        <li>Choose a password of at least 12 characters and type it twice.</li>
+        <li>
+          Saving it signs you out on every device, including this one. Then sign in with your work email and the new password.
+        </li>
+        <li>We email you a short notice confirming the change. If you didn&apos;t ask for it, contact the developer straight away.</li>
+        <li>If the link says it has expired or was replaced, request a new one from the sign-in page.</li>
       </List>
     ),
   },
@@ -494,6 +513,14 @@ export const HELP_CONTEXTS: Record<string, { heading: string; sections: Section[
       },
       TOPICS["forgot-password"],
     ],
+  },
+  "forgot-password": {
+    heading: "Forgot your password?",
+    sections: [TOPICS["forgot-password"]],
+  },
+  "reset-password": {
+    heading: "Choosing a new password",
+    sections: [TOPICS["reset-link"], TOPICS.password],
   },
   invite: {
     heading: "Accepting your invitation",

@@ -188,6 +188,7 @@ test("settings save and staff invitation flow with password sign-in", async ({ p
 
   // Invitation is single-use.
   await page.getByRole("button", { name: "Sign out" }).first().click();
+  await expect(page).toHaveURL(/\/login$/); // navigating away mid-request would cancel the sign-out
   await page.goto(new URL(href!).pathname);
   await expect(page.getByRole("heading", { level: 1, name: "You're already set up" })).toBeVisible();
 

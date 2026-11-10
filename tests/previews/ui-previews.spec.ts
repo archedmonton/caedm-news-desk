@@ -110,9 +110,9 @@ test("contextual help", async ({ page, browser }) => {
   await helpShot("help-find-feed");
 
   const mobile = await (await browser.newContext({ viewport: MOBILE, deviceScaleFactor: 2 })).newPage();
-  await mobile.goto("/login");
+  await mobile.goto("/forgot-password");
   await mobile.waitForLoadState("networkidle");
-  await mobile.getByRole("button", { name: "Forgot your password?" }).click();
+  await mobile.getByRole("button", { name: "Help", exact: true }).click();
   await expect(mobile.getByRole("dialog")).toBeVisible();
   await mobile.screenshot({ path: `${OUT}/help-forgot-password-mobile.png` });
 });

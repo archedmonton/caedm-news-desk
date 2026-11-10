@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { devLoginAllowed, isAllowedEmail, productionAccess } from "@/lib/auth/access";
 import { env } from "@/lib/env";
 import { createSession, currentSessionHash, destroySession, getCurrentUser, requireUser } from "@/lib/auth/session";
+import { completePasswordReset, requestPasswordReset } from "@/lib/auth/password-reset";
 import { acceptInvitation, authenticate, changePassword } from "@/lib/auth/users";
 import { first, getDb } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
@@ -80,4 +81,32 @@ export async function changePasswordAction(_prev: ActionState, fd: FormData): Pr
   } catch (e) {
     return { error: (e as Error).message };
   }
+}
+
+export async function requestPasswordResetAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  if (!productionAccess().enabled) return { error: "Password reset is disabled until verified email delivery is configured." };
+  // Honeypot: real people never fill the hidden "website" field.
+  if (String(fd.get("website") ?? "")) return { ok: true, message: "Thank you." };
+  const email = z.string().trim().email().max(200).safeParse(fd.get("email"));
+  if (!email.success) return { error: "Enter your work email address." };
+  try {
+    const r = await requestPasswordReset(email.data, undefined, undefined, "after-response");
+    return { ok: true, message: r.message };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+export async function resetPasswordAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  if (!productionAccess().enabled) return { error: "Password reset is disabled until verified email delivery is configured." };
+  const password = String(fd.get("password") ?? "");
+  if (password !== String(fd.get("confirm") ?? "")) return { error: "Passwords do not match." };
+  try {
+    await completePasswordReset({ token: String(fd.get("token") ?? ""), password }, undefined, undefined, "after-response");
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  // Every session was ended, including any in this browser.
+  await destroySession();
+  redirect("/login?reset=1");
 }

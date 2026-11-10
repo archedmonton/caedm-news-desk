@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { ActionState } from "@/components/forms";
 import { audit } from "@/lib/audit";
 import { productionAccess } from "@/lib/auth/access";
+import { sendPasswordResetByAdmin } from "@/lib/auth/password-reset";
 import { requireUser } from "@/lib/auth/session";
 import { createInvitation, deleteUser, setUserRole, setUserStatus } from "@/lib/auth/users";
 import { parseOpId } from "@/lib/op-id";
@@ -161,6 +162,24 @@ export async function inviteStaffAction(_p: ActionState, fd: FormData): Promise<
     });
     revalidatePath("/team");
     return { ok: true, message: `Invitation created for ${name} (${r.email}).`, notificationId: r.notificationId };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Emails a one-time reset link to the person's own address. The administrator never sees the link. */
+export async function sendPasswordResetAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    const user = await requireUser("manage_staff");
+    if (!productionAccess().enabled) throw new Error("Password resets are disabled until verified email delivery is configured.");
+    const r = await sendPasswordResetByAdmin(
+      z.coerce.number().int().positive().parse(fd.get("userId")),
+      { id: user.id, name: user.name || user.email },
+      undefined,
+      undefined,
+      "after-response",
+    );
+    return { ok: true, message: `Reset link sent to ${r.email}. It works for 60 minutes.`, notificationId: r.notificationId };
   } catch (e) {
     return fail(e);
   }

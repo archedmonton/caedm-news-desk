@@ -81,6 +81,8 @@ display and scheduling.
   reason, status, reviewer, granted role).
 - `feature_requests`: staff requests emailed to the developer (title, details, type, importance, status).
 - `invitations`: email, role, sha256(token) (unique), expiry, accepted time.
+- `password_resets`: user, sha256(token) (unique), requested by (`self` or `admin`), expiry, used and revoked
+  times.
 - `sessions`: sha256(token) (unique), user, expiry, last seen.
 - `sources`: slug (unique), name, site URL, feed/listing URL, method (`rss` | `html` | `manual`), adapter, type,
   region, importance, `verified`, `enabled`, interval, health fields (last check / success / article,
@@ -235,6 +237,18 @@ overwrites them.
   check is a gate, not the proof.
 - **Passwords.** scrypt (N=16384, r=8, p=1, 64-byte key), min 12 chars; account lockout after 5 failures for
   15 min.
+- **Password reset** (`src/lib/auth/password-reset.ts`, since migration 0004).
+  - `/forgot-password` always gives the same answer, so it can't reveal who has an account. A link is only emailed
+    to an active account's own address.
+  - Limits: one link per person per 2 minutes, 3 per hour, and 30 an hour across the whole form, plus a honeypot.
+  - The token is 32 random bytes and only its SHA-256 is stored. It is single-use (a conditional update) and expires
+    after 60 minutes; a newer link revokes older ones.
+  - Using it sets the password, clears any lockout, deletes **every** session, and sends a security notice.
+  - Administrators can send a link from Team management (`requestedBy = admin`); they never see it.
+  - Security emails (reset links, password changes) are visible in the outbox only to their recipient, plus
+    administrators while email is simulated (`canViewNotification`). Once the mail server accepts a security email,
+    the link is removed from the stored copy (`redactResetLinks`).
+  - The reset page sets `Referrer-Policy: no-referrer`, so the token isn't passed to other sites.
 - **Production access gate.** When `NODE_ENV=production`, sign-in and invitations are disabled unless
   `PRODUCTION_ACCESS_ENABLED=true` **and** live email transport is configured. The first admin is
   bootstrapped from the server shell (`npm run admin:invite`), which needs operator access.

@@ -67,6 +67,30 @@ are blocked on IT approval, as intended.
    data.
 5. Enable the CAEDM feed, then verify and activate further expansion sources (see `docs/SOURCES.md`).
 
+## Change request 2026-11-05 (2): self-service password reset (not yet pushed)
+
+- **Forgot your password?** on sign-in leads to `/forgot-password`. The emailed link opens `/reset-password/[token]`,
+  which explains when a link is invalid, expired, already used or replaced.
+- **Security:**
+  - The form always gives the same answer.
+  - Limits: 2-minute repeat guard, 3 per person per hour, and a global cap of 30 an hour, plus a honeypot.
+  - Tokens are hash-only, single-use and last 60 minutes; a newer link revokes older ones.
+  - Using a link ends all sessions, clears any lockout and sends a "password was reset" security notice.
+  - Every step is audit-logged.
+- **Administrators:** **Send reset link** in Team management replaces the disable-and-re-invite workaround.
+- **Fixed while building this:** members could open other people's security emails in the outbox. Security emails
+  are now visible only to their recipient (plus administrators while email is simulated), through one rule shared by
+  the outbox list, the message page and the status endpoint. Delivered security emails have the link removed from
+  the stored copy.
+- **Shared layout:** `AuthShell` is now used by the invitation page and both reset pages.
+- **Migration `0004_password_resets`:** additive, one new table.
+- **Tests:**
+  - `tests/integration/password-reset.test.ts`;
+  - template checks for the new email;
+  - a guard test that every server action outside the signed-out flows calls `requireUser`;
+  - `tests/e2e/password-reset.spec.ts`, covering self-service, an administrator-sent link, link states and outbox
+    privacy.
+
 ## Change request 2026-11-05: contextual help across the app (✅ pushed)
 
 - **Help on every page:** `PageHeader` now includes the Help button, so every authenticated page has one. Sign-in
@@ -88,7 +112,7 @@ are blocked on IT approval, as intended.
     same limits as the code (password length, lockout, invitation expiry, back-off).
   - `tests/e2e/help.spec.ts` covers the Help button on every page, focused hints, a member's view, forgotten password
     and the invitation page.
-- **Follow-up:** consider a proper self-service password reset.
+- **Follow-up:** a proper self-service password reset (done in change request 2026-11-05 (2)).
 
 ## Change request 2026-10-30 (4): email actions no longer time out; invitation email and page redesigned (✅ pushed)
 

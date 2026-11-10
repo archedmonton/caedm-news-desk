@@ -6,8 +6,8 @@ import { EmailFrame } from "@/components/email-frame";
 import { PageHeader } from "@/components/page-header";
 import { HelpHint } from "@/components/help";
 import { Card, CardHeader } from "@/components/ui/primitives";
-import { can } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
+import { canViewNotification } from "@/lib/notify/visibility";
 import { getNotification } from "@/lib/queries";
 import { formatDateTime } from "@/lib/time";
 
@@ -17,8 +17,7 @@ export default async function NotificationPage({ params }: { params: Promise<{ i
   const user = await requireUser();
   const n = await getNotification(Number((await params).id));
   if (!n) notFound();
-  // Invitation and access-request emails contain sign-up links or personal details: administrators only.
-  if ((n.kind === "invite" || n.kind === "access_request") && !can(user.role, "manage_staff")) notFound();
+  if (!canViewNotification(user, n)) notFound();
 
   return (
     <>

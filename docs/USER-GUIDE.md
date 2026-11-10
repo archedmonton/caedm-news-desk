@@ -171,12 +171,27 @@ brief time, the lookback, alert hours, the minimum alert priority and the alert 
 
 ### Team management (administrators)
 
-Invite people, change roles, approve or decline access requests, and disable or delete accounts.
+Invite people, change roles, approve or decline access requests, send password reset links, and disable or delete
+accounts.
 
 ### My account
 
 Your name, your role and your password. Changing your password signs you out on your other devices and sends you a
 security email.
+
+### Forgotten your password
+
+1. On the sign-in page, choose **Forgot your password?** and enter your work email.
+2. Open the email **Reset your News Desk password** and choose **Choose a new password**. The link works once,
+   for 60 minutes; asking again replaces the earlier link.
+3. Choose a new password (at least 12 characters). This signs you out on every device and sends you a short
+   security notice.
+4. Sign in with your work email and the new password.
+
+The page always gives the same answer, whether or not the address has an account, so it can't be used to find out
+who has access. If no email arrives, check your junk folder, or ask an administrator: they can choose
+**Send reset link** beside your name in Team management. Administrators never see your link or your password.
+Resetting your password also clears a lockout after too many sign-in attempts.
 
 ### Settings
 
@@ -199,9 +214,7 @@ Everyone can set up their own personal brief and use **Send me a brief now**.
 - **The small ? icons** beside a feature open Help at that feature's explanation: for example, why a story got its
   priority, the story workflow, assigning a follow-up, finding a feed, the priority rules, and what each email
   status means.
-- **Forgot your password?** on the sign-in page explains what to do. There is no self-service reset: an
-  administrator disables your account in Team management and then sends you a new invitation, which lets you create
-  a new password. Your stories, notes and follow-ups are kept.
+- **Forgot your password?** on the sign-in page: see [Forgotten your password](#forgotten-your-password).
 - **Help & support** (in the sidebar) has the developer's contact details.
 - **Request a feature** (in the sidebar) sends your idea or problem report straight to the developer.
 

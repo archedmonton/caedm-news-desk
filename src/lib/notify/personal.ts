@@ -53,6 +53,7 @@ export async function notifyPasswordChanged(
   db: DB = getDb(),
   now = Date.now(),
   delivery: DeliveryMode = "now",
+  method: "changed" | "reset" = "changed",
 ) {
   const rendered = renderPasswordChanged({
     name: user.name || user.email,
@@ -60,13 +61,14 @@ export async function notifyPasswordChanged(
     otherSessionsEnded,
     appUrl: env().APP_URL,
     supportEmail: env().DEVELOPER_EMAIL,
+    method,
   });
   const row = (
     await db
       .insert(notifications)
       .values({
         kind: "security",
-        dedupeKey: `password-changed:${user.id}:${now}`,
+        dedupeKey: `password-${method}:${user.id}:${now}`,
         recipient: user.email,
         ...rendered,
         status: "pending",

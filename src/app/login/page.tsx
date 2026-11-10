@@ -2,11 +2,12 @@ import { asc, eq } from "drizzle-orm";
 import { ShieldAlert, UserPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { devLoginAction, loginAction } from "@/actions/auth";
 import { requestAccessAction } from "@/actions/requests";
 import { ActionForm, SubmitButton } from "@/components/forms";
-import { HelpHint, HelpProvider, HelpTrigger } from "@/components/help";
+import { HelpProvider, HelpTrigger } from "@/components/help";
 import { Card, Field, Input, Select, Textarea } from "@/components/ui/primitives";
 import { devLoginAllowed, productionAccess } from "@/lib/auth/access";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
@@ -23,7 +24,7 @@ export const maxDuration = 60;
 
 const ROLE_ORDER = { admin: 0, manager: 1, member: 2 } as const;
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (await getCurrentUser()) redirect("/");
   const access = productionAccess();
   const dev = devLoginAllowed();
@@ -54,6 +55,11 @@ export default async function LoginPage() {
             <h1 className="mx-auto mt-5 w-fit border-t-2 border-gold-500 px-6 pt-3 font-serif text-2xl font-semibold text-maroon-700">News Desk</h1>
             <p className="mt-1 text-sm text-muted">Communications monitoring · staff access only</p>
           </div>
+          {(await searchParams).reset ? (
+            <p role="status" className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+              <strong>Your password has been changed.</strong> You were signed out everywhere; sign in with your new password.
+            </p>
+          ) : null}
           <Card className="p-6">
             {!access.enabled ? (
               <div role="alert" className="flex gap-3 text-sm">
@@ -82,9 +88,9 @@ export default async function LoginPage() {
                 <Field label="Password" htmlFor="password">
                   <Input id="password" name="password" type="password" autoComplete="current-password" required />
                 </Field>
-                <HelpHint topic="forgot-password" label="Forgot your password?">
+                <Link href="/forgot-password" className="inline-block text-sm text-cobalt-700 hover:underline">
                   Forgot your password?
-                </HelpHint>
+                </Link>
                 <SubmitButton className="w-full" pendingText="Signing in…">
                   Sign in
                 </SubmitButton>

@@ -2,6 +2,7 @@ import { and, eq, inArray, lt, lte, sql } from "drizzle-orm";
 import { first, getDb, type DB } from "../db/client";
 import { notifications } from "../db/schema";
 import { getLiveTransport, isUncertainDelivery } from "./transport";
+import { redactResetLinks } from "./visibility";
 
 export const RETRY_DELAYS_MIN = [1, 5, 15, 60];
 export const MAX_ATTEMPTS = RETRY_DELAYS_MIN.length + 1;
@@ -41,7 +42,14 @@ export async function deliverNotification(id: number, db: DB = getDb(), now = Da
       await transport.send({ to: n.recipient, subject: n.subject, html: n.html, text: n.text, replyTo });
       await db
         .update(notifications)
-        .set({ status: "sent", sentAt: Date.now(), lastError: null, nextAttemptAt: null })
+        .set({
+          status: "sent",
+          sentAt: Date.now(),
+          lastError: null,
+          nextAttemptAt: null,
+          // Delivered: the stored copy no longer needs the one-time link, so nobody can reuse it from the outbox.
+          ...(n.kind === "security" ? { html: redactResetLinks(n.html), text: redactResetLinks(n.text) } : {}),
+        })
         .where(eq(notifications.id, id));
       logDelivery({ id, kind: n.kind, op, status: "sent", attempt: n.attempts, ms: Date.now() - started, transport: transport.name });
     } catch (e) {

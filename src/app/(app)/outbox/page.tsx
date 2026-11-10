@@ -15,6 +15,7 @@ import { users } from "@/lib/db/schema";
 import { evaluateAlerts } from "@/lib/notify/alerts";
 import { briefScheduleLabel } from "@/lib/notify/brief-schedule";
 import { liveEmailStatus } from "@/lib/notify/transport";
+import { canViewNotification } from "@/lib/notify/visibility";
 import { listNotifications } from "@/lib/queries";
 import { getSettings } from "@/lib/settings";
 import { formatDateTime } from "@/lib/time";
@@ -53,9 +54,7 @@ export default async function OutboxPage({ searchParams }: { searchParams: Promi
   const user = await requireUser();
   const admin = can(user.role, "send_test_notifications");
   const kind = param(await searchParams, "kind");
-  // Invitations and access requests contain personal details or sign-up links: administrators only.
-  const isAdmin = can(user.role, "manage_staff");
-  const rows = (await listNotifications(kind || undefined)).filter((n) => isAdmin || (n.kind !== "invite" && n.kind !== "access_request"));
+  const rows = (await listNotifications(kind || undefined)).filter((n) => canViewNotification(user, n));
   const mail = liveEmailStatus();
   const ev = await evaluateAlerts();
   const settings = await getSettings();

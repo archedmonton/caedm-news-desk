@@ -345,21 +345,76 @@ export function renderPasswordChanged(opts: {
   otherSessionsEnded: number;
   appUrl: string;
   supportEmail: string;
+  /** "reset": set from an emailed reset link, which signs out every session. */
+  method?: "changed" | "reset";
 }): RenderedEmail {
-  const subject = "Your News Desk password was changed";
+  const reset = opts.method === "reset";
+  const subject = reset ? "Your News Desk password was reset" : "Your News Desk password was changed";
   const rows: [string, string][] = [
     ["Account", opts.name],
-    ["Changed", `${formatDateTime(opts.when)} (Edmonton)`],
-    ["Other sessions signed out", String(opts.otherSessionsEnded)],
+    [reset ? "Reset" : "Changed", `${formatDateTime(opts.when)} (Edmonton)`],
+    [reset ? "Sessions signed out" : "Other sessions signed out", String(opts.otherSessionsEnded)],
   ];
   const warning = `If you didn't make this change, contact ${opts.supportEmail} immediately.`;
+  const intro = reset
+    ? "Your password for CAEDM News Desk was just reset using a link sent to this address. You've been signed out everywhere; sign in again with your new password."
+    : "Your password for CAEDM News Desk was just changed.";
   const html = emailLayout({
-    title: "Password changed",
+    title: reset ? "Password reset" : "Password changed",
     preheader: subject,
-    body: `<p style="margin:18px 0 0 0">Your password for CAEDM News Desk was just changed.</p>${detailRows(rows)}<p style="margin:0;font-weight:bold">${esc(warning)}</p>${emailButton(`${opts.appUrl}/account`, "Open my account")}`,
+    body: `<p style="margin:18px 0 0 0">${esc(intro)}</p>${detailRows(rows)}<p style="margin:0;font-weight:bold">${esc(warning)}</p>${emailButton(`${opts.appUrl}/account`, "Open my account")}`,
     kind: "account",
     footerNote: "Security notices are always sent and can't be turned off.",
   });
-  const text = [subject, "", ...rows.map(([k, v]) => `${k}: ${v}`), "", warning, "", `${opts.appUrl}/account`].join("\n");
+  const text = [subject, "", intro, "", ...rows.map(([k, v]) => `${k}: ${v}`), "", warning, "", `${opts.appUrl}/account`].join("\n");
+  return { subject, html, text };
+}
+
+export function renderPasswordReset(opts: {
+  name: string;
+  email: string;
+  resetUrl: string;
+  expiresAt: number;
+  /** The administrator who sent it, or null when the person asked from the sign-in page. */
+  requestedBy: string | null;
+  appUrl: string;
+  supportEmail: string;
+}): RenderedEmail {
+  const subject = "Reset your News Desk password";
+  const greeting = opts.name ? `Dear ${opts.name},` : "Hello,";
+  const expires = `${formatDateTime(opts.expiresAt)} (Edmonton time)`;
+  const why = opts.requestedBy
+    ? `${opts.requestedBy}, a News Desk administrator, sent you this link to set a new password for your account (${opts.email}).`
+    : `Someone, hopefully you, asked to reset the password for your News Desk account (${opts.email}).`;
+  const ignore =
+    "Didn't ask for this? You can safely ignore this email: your password stays the same, and nobody can use the link without access to this mailbox.";
+  const p = "margin:0 0 14px 0;font-size:15px;line-height:1.6";
+  const html = emailLayout({
+    kind: "account",
+    title: "Reset your password",
+    preheader: `Choose a new News Desk password. This link works once and expires ${formatDateTime(opts.expiresAt)}.`,
+    body: `<p style="${p};margin-top:18px">${esc(greeting)}</p>
+<p style="${p}">${esc(why)}</p>
+${emailButton(opts.resetUrl, "Choose a new password")}
+<p style="margin:0 0 14px 0;font-size:13px;line-height:1.6;color:${COLORS.muted}"><strong style="color:${COLORS.ink}">This link expires ${esc(expires)}</strong> and works once. Using it signs you out on every device.</p>
+<p style="${p};font-size:14px">${esc(ignore)}</p>
+<p style="margin:0 0 18px 0;font-size:12px;line-height:1.5;color:${COLORS.muted}">Button not working? Copy this link into your browser:<br><a href="${safeHref(opts.resetUrl)}" style="color:${COLORS.accent};word-break:break-all">${esc(opts.resetUrl)}</a></p>
+<p style="${p};font-size:14px;margin-bottom:0">Questions? Contact <a href="mailto:${esc(opts.supportEmail)}" style="color:${COLORS.accent}">${esc(opts.supportEmail)}</a>.</p>`,
+    footerNote: "Security notices are always sent and can't be turned off.",
+  });
+  const text = [
+    greeting,
+    "",
+    why,
+    "",
+    "Choose a new password here:",
+    opts.resetUrl,
+    "",
+    `This link expires ${expires} and works once. Using it signs you out on every device.`,
+    "",
+    ignore,
+    "",
+    `Questions? Contact ${opts.supportEmail}.`,
+  ].join("\n");
   return { subject, html, text };
 }

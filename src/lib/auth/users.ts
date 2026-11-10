@@ -106,7 +106,7 @@ export async function createInvitation(
     created = await db.transaction(async (tx) => {
       const existing = await first(tx.select().from(users).where(eq(users.email, email)));
       if (existing?.status === "active") throw new Error(
-          "That person already has an active account. To reset a forgotten password, disable their account first, then send the invitation again.",
+          "That person already has an active account. If they've forgotten their password, use Send reset link in the staff list.",
         );
       const role: Role = existing?.isDeveloper ? "admin" : input.role;
       // The name personalises the email and pre-fills the sign-up form; the invitee can correct it there.

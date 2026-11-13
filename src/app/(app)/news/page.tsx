@@ -63,6 +63,7 @@ export default async function NewsPage({ searchParams }: { searchParams: SP }) {
           <Select name="priority" defaultValue={f.priority} aria-label="Priority">
             <option value="">All priorities</option>
             <option value="high">P0 + P1</option>
+            <option value="relevant">P0 to P2</option>
             <option value="P0">P0 Critical</option>
             <option value="P1">P1 High</option>
             <option value="P2">P2 Standard</option>

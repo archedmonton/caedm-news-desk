@@ -140,7 +140,7 @@ describe("personal briefs", () => {
     expect(await runPersonalBriefs(db, at("2026-10-28T13:31:00Z"))).toEqual({ sent: 0, empty: 0 });
   });
 
-  it("filters to Catholic sources unless the person chose all news", async () => {
+  it("filters to the person's topics; other monitored news only if they chose it", async () => {
     const u = await person();
     await addStory(db, "vatican-news", "Pope Leo addresses synod", { now: at("2026-10-28T06:00:00Z") });
     await addStory(db, "alberta-news", "Alberta announces education funding", { now: at("2026-10-28T06:00:00Z") });
@@ -149,7 +149,7 @@ describe("personal briefs", () => {
     expect(catholic.html).toContain("Pope Leo addresses synod");
     expect(catholic.html).not.toContain("Alberta announces education funding");
 
-    await db.update(users).set({ digestScope: "all" }).where(eq(users.id, u.id));
+    await db.update(users).set({ briefTopics: ["local", "partners", "canada", "vatican", "world", "other"] }).where(eq(users.id, u.id));
     await addStory(db, "alberta-news", "Alberta updates health policy", { now: at("2026-10-29T06:00:00Z") });
     await runPersonalBriefs(db, at("2026-10-29T13:31:00Z"));
     const all = (await briefs()).at(-1)!;
@@ -159,7 +159,7 @@ describe("personal briefs", () => {
   });
 
   it("skips weekends for weekday briefs and records quiet days without emailing", async () => {
-    await person({ digestDays: "weekdays" });
+    await person({ briefWeekdays: 62 });
     // Saturday 2026-10-31: nothing at all.
     expect(await runPersonalBriefs(db, at("2026-10-31T13:31:00Z"))).toEqual({ sent: 0, empty: 0 });
     // Wednesday with nothing new: a skipped record, no email.

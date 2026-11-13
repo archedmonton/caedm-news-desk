@@ -131,3 +131,20 @@ export function Badge({ className, ...props }: React.ComponentProps<"span">) {
 export function Checkbox({ className, ...props }: React.ComponentProps<"input">) {
   return <input type="checkbox" className={cn("size-4 rounded border-line accent-maroon-700", className)} {...props} />;
 }
+
+/** An on/off control: a checkbox with the switch role, so it submits like one ("on" when checked). */
+export function Switch({ className, ...props }: Omit<React.ComponentProps<"input">, "type">) {
+  return (
+    <span className={cn("relative inline-flex h-6 w-11 shrink-0", className)}>
+      <input type="checkbox" role="switch" className="peer absolute inset-0 z-10 m-0 cursor-pointer opacity-0 disabled:cursor-not-allowed" {...props} />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 rounded-full bg-subtle transition-colors peer-checked:bg-maroon-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cobalt-700 peer-disabled:opacity-50"
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5 motion-reduce:transition-none"
+      />
+    </span>
+  );
+}

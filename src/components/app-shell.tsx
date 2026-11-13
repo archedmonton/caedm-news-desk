@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as React from "react";
+import { Avatar } from "@/components/avatar";
 import { HelpProvider, HelpTrigger } from "@/components/help";
 import { LiveUpdates } from "@/components/live-updates";
 import { cn } from "@/lib/utils";
@@ -40,7 +41,7 @@ export function AppShell({
   logoutAction,
   children,
 }: {
-  user: { name: string; email: string; role: string };
+  user: { id: number; name: string; email: string; role: string; avatarVersion?: string | null };
   roleLabel: string;
   canManageStaff: boolean;
   developer: { name: string; email: string };
@@ -118,11 +119,16 @@ export function AppShell({
   );
 
   const userBox = (
-    <div className="border-t border-line pt-4">
-      <div className="truncate text-sm font-medium text-ink">{user.name || user.email}</div>
-      <div className="truncate text-xs text-muted">
-        {roleLabel} · {user.email}
-      </div>
+    <div className="border-t border-line pt-4" data-testid="user-box">
+      <Link href="/account" className="-mx-1 flex items-center gap-2.5 rounded-md px-1 py-1 hover:bg-maroon-50" title="My account">
+        <Avatar person={user} size={36} />
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium text-ink">{user.name || user.email}</span>
+          <span className="block truncate text-xs text-muted">
+            {roleLabel} · {user.email}
+          </span>
+        </span>
+      </Link>
       <form action={logoutAction} className="mt-2">
         <button className="flex items-center gap-1.5 text-xs text-muted hover:text-maroon-800" type="submit">
           <LogOut className="size-3.5" aria-hidden /> Sign out
@@ -154,16 +160,21 @@ export function AppShell({
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-surface px-4 py-3 lg:hidden">
           <div aria-hidden className="brand-stripe absolute inset-x-0 top-0 h-1" />
           {brand(true)}
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            aria-controls="mobile-nav"
-            aria-label={open ? "Close menu" : "Open menu"}
-            className="rounded-md p-2 text-ink hover:bg-maroon-50"
-          >
-            {open ? <X className="size-5" /> : <Menu className="size-5" />}
-          </button>
+          <div className="flex items-center gap-1">
+            <Link href="/account" aria-label="My account" className="rounded-full p-1 hover:bg-maroon-50">
+              <Avatar person={user} size={30} />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              aria-controls="mobile-nav"
+              aria-label={open ? "Close menu" : "Open menu"}
+              className="rounded-md p-2 text-ink hover:bg-maroon-50"
+            >
+              {open ? <X className="size-5" /> : <Menu className="size-5" />}
+            </button>
+          </div>
         </header>
         {open ? (
           <div id="mobile-nav" className="fixed inset-x-0 top-[61px] z-20 flex flex-col gap-6 border-b border-line bg-surface px-4 pb-6 pt-2 shadow-lg lg:hidden">
@@ -171,7 +182,7 @@ export function AppShell({
             {userBox}
           </div>
         ) : null}
-        <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main id="main" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <LiveUpdates initialLatestId={latestStoryId} initialLastRefreshAt={lastRefreshAt} />
           {children}
         </main>

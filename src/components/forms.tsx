@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2 } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
 import * as React from "react";
 import { useFormStatus } from "react-dom";
@@ -131,25 +131,16 @@ const UNCONFIRMED: ActionState = {
     "We couldn't confirm whether this finished: the connection dropped or the server took too long. Check the Email outbox before trying again. Trying again is safe: it won't send a second copy.",
 };
 
+type Action = (prev: ActionState, fd: FormData) => Promise<ActionState>;
+
 /**
- * A form bound to a server action that returns ActionState; shows the result inline. Submits through a
- * transition rather than `<form action>` so that React does not auto-reset the fields when the action
- * returns a validation error (the user keeps what they typed). Fields reset only on success, if asked.
+ * Submits through a transition rather than `<form action>` so that React does not auto-reset the fields when the
+ * action returns a validation error (the user keeps what they typed).
  *
  * Each submission carries an `opId`. It is kept when the outcome is unknown (network failure, timeout), so a
  * retry is recognised server-side as the same operation; it changes once the server has answered.
  */
-export function ActionForm({
-  action,
-  children,
-  className,
-  resetOnSuccess,
-}: {
-  action: (prev: ActionState, fd: FormData) => Promise<ActionState>;
-  children: React.ReactNode;
-  className?: string;
-  resetOnSuccess?: boolean;
-}) {
+function useActionSubmit(action: Action, opts: { resetOnSuccess?: boolean; onResult?: (r: ActionState) => void } = {}) {
   const [state, setState] = React.useState<ActionState>(null);
   const [pending, startTransition] = React.useTransition();
   const [slow, setSlow] = React.useState(false);
@@ -170,7 +161,8 @@ export function ActionForm({
         const result = await action(state, fd);
         setState(result);
         opId.current = null;
-        if (resetOnSuccess && result?.ok) form.reset();
+        if (opts.resetOnSuccess && result?.ok) form.reset();
+        opts.onResult?.(result);
       } catch (err) {
         unstable_rethrow(err);
         setState(UNCONFIRMED);
@@ -181,15 +173,123 @@ export function ActionForm({
       }
     });
   };
+  return { state, pending, slow, onSubmit };
+}
+
+const SlowNotice = () => (
+  <p role="status" className="mt-3 text-[13px] text-muted">
+    This is taking longer than usual. Please wait; don&apos;t click again.
+  </p>
+);
+
+/** A form bound to a server action that returns ActionState; shows the result inline. Fields reset only on success, if asked. */
+export function ActionForm({
+  action,
+  children,
+  className,
+  resetOnSuccess,
+}: {
+  action: Action;
+  children: React.ReactNode;
+  className?: string;
+  resetOnSuccess?: boolean;
+}) {
+  const { state, pending, slow, onSubmit } = useActionSubmit(action, { resetOnSuccess });
   return (
     <form onSubmit={onSubmit} className={className} aria-busy={pending}>
       <PendingContext.Provider value={pending}>{children}</PendingContext.Provider>
-      {pending && slow ? (
-        <p role="status" className="mt-3 text-[13px] text-muted">
-          This is taking longer than usual. Please wait; don&apos;t click again.
-        </p>
-      ) : null}
+      {pending && slow ? <SlowNotice /> : null}
       <FormMessage state={state} className="mt-3" />
+    </form>
+  );
+}
+
+const serialize = (form: HTMLFormElement) =>
+  Array.from(new FormData(form).entries())
+    .map(([k, v]) => `${k}=${typeof v === "string" ? v : v.name}`)
+    .join("&");
+
+/**
+ * A settings form with one Save button in a bar that stays in view. The bar says whether there are unsaved
+ * changes, and the browser asks before leaving the page with any.
+ */
+export function SaveBarForm({
+  action,
+  children,
+  className,
+  saveLabel = "Save changes",
+}: {
+  action: Action;
+  children: React.ReactNode;
+  className?: string;
+  saveLabel?: string;
+}) {
+  const ref = React.useRef<HTMLFormElement>(null);
+  const saved = React.useRef("");
+  const [dirty, setDirty] = React.useState(false);
+  const [edits, setEdits] = React.useState(0);
+  const editsRef = React.useRef(0);
+  editsRef.current = edits;
+  // An error stays up only until the next edit; after that the bar reports the unsaved changes again.
+  const [editsAtResult, setEditsAtResult] = React.useState(0);
+  const { state, pending, slow, onSubmit } = useActionSubmit(action, {
+    onResult: (r) => {
+      setEditsAtResult(editsRef.current);
+      if (r?.ok && ref.current) {
+        saved.current = serialize(ref.current);
+        setDirty(false);
+      }
+    },
+  });
+  React.useEffect(() => {
+    if (ref.current) saved.current = serialize(ref.current);
+  }, []);
+  // Compare after React has re-rendered, so fields that appear or change in response to this edit are counted.
+  React.useEffect(() => {
+    if (edits && ref.current) setDirty(serialize(ref.current) !== saved.current);
+  }, [edits]);
+  React.useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  const changed = () => setEdits((n) => n + 1);
+
+  return (
+    <form ref={ref} onSubmit={onSubmit} onChange={changed} onInput={changed} className={className} aria-busy={pending}>
+      <PendingContext.Provider value={pending}>{children}</PendingContext.Provider>
+      <div
+        data-testid="save-bar"
+        data-dirty={dirty}
+        className={cn(
+          "sticky bottom-3 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-surface/95 px-4 py-3 shadow-[0_4px_16px_rgba(31,26,28,0.08)] backdrop-blur",
+          dirty ? "border-maroon-200" : "border-line",
+        )}
+      >
+        <div className="min-w-0 text-sm" aria-live="polite">
+          {state?.error && !pending && edits === editsAtResult ? (
+            <p role="alert" className="text-p0">
+              {state.error}
+            </p>
+          ) : pending ? (
+            <p className="text-muted">{slow ? "This is taking longer than usual. Please wait; don't click again." : "Saving…"}</p>
+          ) : dirty ? (
+            <p className="flex items-center gap-2 font-medium text-maroon-800">
+              <span className="size-2 rounded-full bg-gold-500" aria-hidden /> You have unsaved changes
+            </p>
+          ) : state?.ok ? (
+            <p role="status" className="flex items-center gap-1.5 text-emerald-800">
+              <CheckCircle2 className="size-4" aria-hidden /> {state.message}
+            </p>
+          ) : (
+            <p className="text-muted">All changes saved.</p>
+          )}
+        </div>
+        <SubmitButton disabled={!dirty && !state?.error} pendingText="Saving…">
+          {saveLabel}
+        </SubmitButton>
+      </div>
     </form>
   );
 }

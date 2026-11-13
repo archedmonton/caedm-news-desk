@@ -26,9 +26,23 @@ const pages: Record<string, [string, string]> = {
   ],
 };
 
+// "/outage-feed/" works until "/__outage" is requested, then returns errors: a source that starts failing.
+let outage = false;
+
 http
   .createServer((req, res) => {
-    const page = pages[(req.url ?? "/").split("?")[0]];
+    const path = (req.url ?? "/").split("?")[0];
+    if (path === "/__outage") {
+      outage = true;
+      res.writeHead(204).end();
+      return;
+    }
+    if (path === "/outage-feed/") {
+      if (outage) res.writeHead(503).end("unavailable");
+      else res.writeHead(200, { "Content-Type": "application/rss+xml" }).end(feed);
+      return;
+    }
+    const page = pages[path];
     if (!page) {
       res.writeHead(404).end("not found");
       return;

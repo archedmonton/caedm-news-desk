@@ -62,7 +62,7 @@ const all = () => ({
     windowStart: NOW - 24 * 3600_000,
     appUrl: APP,
     totalStories: 1,
-    personal: { name: "Maria", scope: "catholic", scheduleLabel: "Every day at 8:00 am" },
+    personal: { name: "Maria", topicsLabel: "All Catholic news", scheduleLabel: "Every day at 8:00 am" },
   }).html,
   alert: renderAlert({ now: NOW, stories: [story({ priority: "P0" })], appUrl: APP }).html,
   access: renderAccessRequest({

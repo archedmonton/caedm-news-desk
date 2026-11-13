@@ -84,14 +84,14 @@ test("each account manages its own email notifications", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Notifications & alerts" })).toBeVisible();
   await expect(page.getByTestId("my-recipient")).toHaveText("dev.manager@caedm.ca");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("checkbox", { name: /Email me a news brief/ }).check();
-  await page.getByLabel("P0 Critical only").check();
+  await page.getByRole("switch", { name: "Email me a daily news brief" }).check();
+  await page.getByRole("radio", { name: /Critical only/ }).check();
   await page.getByRole("button", { name: "Save my notifications" }).click();
   await expect(page.getByText("Saved. Your emails go to dev.manager@caedm.ca.")).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("checkbox", { name: /Email me a news brief/ })).toBeChecked();
-  await expect(page.getByLabel("P0 Critical only")).toBeChecked();
-  await expect(page.getByRole("heading", { name: "Rules for everyone" })).toHaveCount(0); // administrators only
+  await expect(page.getByRole("switch", { name: "Email me a daily news brief" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /Critical only/ })).toBeChecked();
+  await expect(page.getByRole("link", { name: "Settings → Notification policies" })).toHaveCount(0); // administrators only
   await expect(page.getByLabel(/Access requests/)).toHaveCount(0); // administrators only
 });
 

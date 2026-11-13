@@ -3,9 +3,10 @@ import { sql } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { closeDb, getDb, openPostgres } from "../src/lib/db/client";
 import { env } from "../src/lib/env";
+import { storageClient } from "../src/lib/supabase-storage";
 
-// Read-only reachability check for production settings: one SELECT per database URL and an SMTP login.
-// Never sends email. Run from a network outside the CAEDM firewall to see what Vercel will see.
+// Read-only reachability check for production settings: one SELECT per database URL, an SMTP login and, when
+// profile pictures use Supabase Storage, the bucket's settings. Never sends email or changes anything. Run from a network outside the CAEDM firewall to see what Vercel will see.
 async function check(label: string, fn: () => Promise<string | void>) {
   try {
     const note = await fn();
@@ -60,6 +61,29 @@ async function main() {
         return "reachable and accepted the login (no email sent)";
       }),
     );
+  }
+
+  if (!e.PROFILE_PHOTOS_ENABLED) {
+    console.log("· Profile photos: switched off (PROFILE_PHOTOS_ENABLED is not \"true\")");
+  } else if (e.AVATAR_STORAGE === "supabase") {
+    results.push(
+      await check(`Supabase Storage (bucket "${e.SUPABASE_AVATAR_BUCKET}")`, async () => {
+        if (!e.SUPABASE_URL || !e.SUPABASE_SECRET_KEY) throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY must both be set");
+        if (!e.SUPABASE_URL.startsWith("https://")) throw new Error("SUPABASE_URL must start with https://");
+        const storage = storageClient({ url: e.SUPABASE_URL, key: e.SUPABASE_SECRET_KEY, bucket: e.SUPABASE_AVATAR_BUCKET });
+        const b = await storage.bucketInfo();
+        if (!b) throw new Error("the bucket doesn't exist: create it (see docs/DEPLOYMENT.md)");
+        if (b.public) throw new Error("the bucket is public: turn off \"Public bucket\" so only signed-in staff can see pictures");
+        await storage.canList();
+        const notes = [
+          b.file_size_limit ? null : "tip: set a file size limit of 1 MB",
+          b.allowed_mime_types?.length ? null : "tip: allow only image/webp",
+        ].filter(Boolean);
+        return `private, key accepted${notes.length ? `; ${notes.join("; ")}` : ""}`;
+      }),
+    );
+  } else {
+    console.log("· Profile pictures: stored in the database (AVATAR_STORAGE is not \"supabase\")");
   }
 
   if (results.includes(false)) process.exitCode = 1;

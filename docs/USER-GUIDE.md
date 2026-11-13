@@ -23,8 +23,8 @@ description, with a link to the original page. Always check the original before 
 
 1. **Through the night and morning**, News Desk checks every approved source for new stories. Each new story is
    given a priority straight away.
-2. **If something urgent appears** (P0, or P1 during alert hours), an alert email goes to everyone who turned
-   alerts on.
+2. **If something urgent appears** (P0, or P1 during alert hours), an alert email goes to everyone who chose to
+   receive that kind of story.
 3. **At each person's chosen time** (8:00 am unless they pick another), their news brief arrives.
 4. **During the day**, staff review stories, assign follow-ups and mark them covered. While anyone is signed in, News
    Desk keeps checking sources, and a banner appears when new stories arrive.
@@ -54,20 +54,30 @@ publisher said, not established facts.
 
 Your personal brief is a summary of new stories, emailed to you at the time you choose.
 
-**To turn it on:** open **Notifications & alerts** in the sidebar. The top of the page shows your **Recipient**:
-your own sign-in email. Under **My news brief**, tick **Email me a news brief** and set:
+**To turn it on:** open **Notifications & alerts** in the sidebar. The top of the page shows the work email your
+emails go to. Under **My daily news brief**, turn the switch **On** and choose:
 
-- **Time:** any half hour from 5:00 am to 9:00 pm, or the default time (8:00 am unless an administrator changes it).
-- **Days:** every day, or weekdays only (Monday to Friday).
-- **Include:** *Catholic news only* (the Archdiocese, Catholic partners, Canadian Catholic and Vatican sources), or
-  *All monitored news* (adds government and other sources).
+- **Delivery time:** any half hour from 5:00 am to 9:00 pm, or the standard time (8:00 am unless an administrator
+  changes it).
+- **Delivery days:** tick the days you want. *Every day* and *Weekdays only* are shortcuts.
+- **What to include:** tick the kinds of news you want, in any combination:
+  - *Edmonton & Alberta Catholic news*: the Archdiocese, and Catholic news from Edmonton and Alberta;
+  - *Archdiocesan partner organizations*: Catholic school boards, Covenant Health and other partners;
+  - *Canadian Catholic news*: the Canadian bishops and national Catholic news;
+  - *Vatican & Pope*: the Holy Father and the Holy See;
+  - *Catholic world*: the Church beyond Canada, including Vatican News coverage;
+  - *Other monitored news*: the Government of Alberta and other non-Catholic sources.
 
-Then click **Save my notifications**.
+  *All Catholic news* ticks the first five; *All monitored news* ticks everything. A story is included if it matches
+  any of your choices.
+
+The bar at the bottom of the page says when you have unsaved changes. Click **Save my notifications** to keep them.
+Turning the brief off keeps your time, days and topics for when you turn it back on.
 
 How it behaves:
 
-- Each brief covers the news since your previous one, at least the last 24 hours, so nothing is missed or repeated.
-  Monday's weekday brief covers the weekend.
+- Each brief covers the news since your previous one, at least the last 24 hours and at most a week, so nothing is
+  missed or repeated. A Monday brief after a weekend off covers the weekend.
 - Stories are grouped into sections: top stories, Edmonton Catholic news, partner updates, Alberta education,
   healthcare and policy, Canadian Catholic and Vatican news, and upcoming events.
 - The follow-ups assigned to you are listed at the end.
@@ -76,29 +86,47 @@ How it behaves:
 - Every brief has a link at the bottom to change its time or content, or turn it off.
 
 **Want it right now?** On **Notifications & alerts** or in the **Email outbox**, click **Send me a brief now**. You'll get the last 24 hours
-immediately, with your usual Catholic-only or All-news choice. It doesn't affect your scheduled brief.
+immediately, on your usual topics. It doesn't affect your scheduled brief. **Preview my brief** shows what your next
+brief would contain, without sending anything.
 
 ## Alerts
 
-**Alerts** are short emails about P0 and P1 stories, sent as they happen, to everyone who turned them on. Choose
-yours on **Notifications & alerts → My high-priority alerts**: *P0 Critical and P1 High*, *P0 Critical only*, or
-*Off*. Alerts are off for new accounts until the person turns them on.
+**Alerts** are short emails about P0 and P1 stories, sent as they happen. Choose yours on
+**Notifications & alerts → My priority alerts**:
 
-To avoid flooding inboxes, there are at most 3 alerts an hour and 10 a day by default, and P1 alerts wait for
-alert hours (7:00 am to 9:00 pm). If nobody has alerts turned on, the alert is recorded in the outbox as *skipped*
-and the stories stay on the dashboard.
+- *Critical and high priority* (P0 and P1);
+- *Critical only* (P0, the most serious developments);
+- *No alert emails* (priority stories still appear on the Overview and in your brief).
+
+Alerts are off for new accounts until the person turns them on. With *Critical and high priority*, **Only some
+topics** (optional) limits the P1 alerts to the topics you tick; critical (P0) alerts always reach you.
+
+Each person gets their own email with only the stories they chose. To avoid flooding inboxes, each person gets at
+most 3 alerts an hour and 10 a day by default, and P1 alerts wait for alert hours (7:00 am to 9:00 pm). An alert over
+the limit is recorded in the outbox as *skipped*, and the stories appear in that person's next brief.
 
 ## The pages
 
 ### Overview
 
-Today at a glance:
+Today at a glance. The header shows the Edmonton date, when news was last collected, and whether monitoring is
+working normally. Below it, five figures, each a link to the matching stories:
 
-- new stories in the last 24 hours;
-- high-priority stories still open;
-- stories that need review;
-- the health of each source;
-- your open follow-ups.
+- **New in the last 24 h**: stories first found in the last day.
+- **Priority stories open**: P0 and P1 stories not yet covered or archived.
+- **Awaiting review**: P0 to P2 stories from the last 7 days still marked *New*.
+- **Open follow-ups**: how many, how many are yours, and how many are overdue.
+- **Sources healthy**: monitored sources read successfully in the last 30 hours. Stale or failing sources, and those
+  turned off, are counted separately.
+
+Then:
+
+- **Priority news** comes first: each P0 and P1 story with its summary, publisher, time, category and place, and
+  buttons to open the original, mark it reviewed, assign a follow-up, change its priority (managers) or archive it.
+- **Latest Catholic news** has a tab for each topic (Edmonton & Alberta, Partners, Canada, Vatican & Pope, Catholic
+  world). Stories already under Priority news aren't repeated.
+- **Follow-ups**: yours, overdue ones on the team, and what's due in the next week.
+- **News monitoring**: healthy, stale, failing and disabled sources, and any source that needs attention.
 
 Administrators also see pending access requests here.
 
@@ -163,11 +191,11 @@ Also on this page:
 
 ### Notifications & alerts
 
-Where your emails go (your own work email) and what you receive: your news brief, your high-priority alerts,
-follow-up assignments, and for administrators, access requests.
+Where your emails go (your own work email) and what you receive: your daily news brief, your priority alerts,
+follow-up assignments, and for administrators, access requests. Your choices affect only you. Security notices, such
+as a password change, are always sent.
 
-Administrators also see **Rules for everyone** at the bottom: whether briefs and alerts are sent at all, the default
-brief time, the lookback, alert hours, the minimum alert priority and the alert limits.
+Rules that apply to everyone are in **Settings → Notification policies** (administrators only).
 
 ### Team management (administrators)
 
@@ -176,8 +204,11 @@ accounts.
 
 ### My account
 
-Your name, your role and your password. Changing your password signs you out on your other devices and sends you a
-security email.
+- **Profile:** your display name. It appears in the sidebar, Team management, follow-ups and notes as soon as you
+  save. Colleagues are shown by their initials.
+- **Account access:** your role, what it lets you do, and when you last signed in.
+- **Password:** changing it signs you out on your other devices and sends you a security email.
+- **Notifications:** a summary of your email choices, with a link to change them.
 
 ### Forgotten your password
 
@@ -195,7 +226,11 @@ Resetting your password also clears a lockout after too many sign-in attempts.
 
 ### Settings
 
-How often sources are refreshed, the keyword rules behind the priorities, feature requests and the audit log.
+**Notification policies** for everyone: whether briefs and alerts are sent at all, the standard brief time, alert
+hours, whether critical alerts may be sent at any time, and each person's alert limits. Saving them never changes
+anyone's own choices.
+
+Also: how often sources are refreshed, the keyword rules behind the priorities, feature requests and the audit log.
 Only administrators can change them.
 
 ## Who can do what

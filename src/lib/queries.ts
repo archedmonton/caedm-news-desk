@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { first, getDb } from "./db/client";
 import {
   accessRequests,
@@ -18,6 +18,7 @@ import {
   type Priority,
   type ReviewStatus,
 } from "./db/schema";
+import { NEWS_TOPICS, storyTopics, type NewsTopic } from "./notify/topics";
 import { getTickState } from "./tick";
 import { edmontonDayRange } from "./time";
 
@@ -83,6 +84,7 @@ export async function listStories(f: StoryFilters) {
   if (f.source) where.push(eq(sources.slug, f.source));
   if (f.priority && (PRIORITIES as readonly string[]).includes(f.priority)) where.push(eq(stories.priority, f.priority as Priority));
   if (f.priority === "high") where.push(inArray(stories.priority, ["P0", "P1"]));
+  if (f.priority === "relevant") where.push(inArray(stories.priority, ["P0", "P1", "P2"]));
   if (f.status === "open") where.push(inArray(stories.reviewStatus, ["new", "reviewing", "assigned"]));
   else if (f.status && (REVIEW_STATUSES as readonly string[]).includes(f.status)) where.push(eq(stories.reviewStatus, f.status as ReviewStatus));
   else if (!f.status) where.push(ne(stories.reviewStatus, "archived"));
@@ -151,14 +153,14 @@ export async function getStoryDetail(id: number) {
     .orderBy(desc(storyPriorityHistory.changedAt), desc(storyPriorityHistory.id));
   const followUp = await first(
     db
-      .select({ f: followUps, assignee: users.name, assigneeEmail: users.email })
+      .select({ f: followUps, assignee: users.name, assigneeEmail: users.email, assigneeAvatar: users.avatarVersion })
       .from(followUps)
       .leftJoin(users, eq(users.id, followUps.assigneeId))
       .where(eq(followUps.storyId, id)),
   );
   const notes = followUp
     ? await db
-        .select({ n: followUpNotes, author: users.name, authorEmail: users.email })
+        .select({ n: followUpNotes, author: users.name, authorEmail: users.email, authorAvatar: users.avatarVersion })
         .from(followUpNotes)
         .leftJoin(users, eq(users.id, followUpNotes.authorId))
         .where(eq(followUpNotes.followUpId, followUp.f.id))
@@ -187,7 +189,7 @@ export async function getStoryDetail(id: number) {
 
 export async function listActiveStaff() {
   return await getDb()
-    .select({ id: users.id, name: users.name, email: users.email })
+    .select({ id: users.id, name: users.name, email: users.email, avatarVersion: users.avatarVersion })
     .from(users)
     .where(eq(users.status, "active"))
     .orderBy(asc(users.name));
@@ -219,6 +221,7 @@ export async function listFollowUps(f: { view?: string; assignee?: number }) {
       assigneeId: followUps.assigneeId,
       assignee: users.name,
       assigneeEmail: users.email,
+      assigneeAvatar: users.avatarVersion,
       dueAt: followUps.dueAt,
       completedAt: followUps.completedAt,
       updatedAt: followUps.updatedAt,
@@ -305,10 +308,23 @@ export async function recentAudit(limit = 40) {
     .limit(limit);
 }
 
-/** `email` scopes the latest brief and alert to what the signed-in person received. */
-export async function getOverview(email: string, now = Date.now()) {
+export type DashboardStory = StoryListItem & { geoRelevance: string; orgType: string; topics: NewsTopic[] };
+
+const dashboardCols = { ...storyCols, geoRelevance: stories.geoRelevance, orgType: sources.orgType };
+const OPEN: ReviewStatus[] = ["new", "reviewing", "assigned"];
+export const LATEST_PER_TOPIC = 8;
+
+/**
+ * Everything the Overview shows, each figure defined once here:
+ * - new: first found in the last 24 h, not counting a source's first sync (its old backlog);
+ * - priority open: P0/P1 not yet covered or archived;
+ * - awaiting review: P0–P2 from the last 7 days that nobody has opened the workflow on (status New);
+ * - follow-ups: open ones on stories still being worked on.
+ */
+export async function getDashboard(me: { id: number; email: string }, topic: NewsTopic | "all", now = Date.now()) {
   const db = getDb();
   const day = now - 24 * 3600_000;
+  const week = now - 7 * 24 * 3600_000;
   const count = async (cond: SQL | undefined) =>
     (await first(
       db
@@ -316,55 +332,79 @@ export async function getOverview(email: string, now = Date.now()) {
         .from(stories)
         .where(cond),
     ))!.n;
-  const newStories = await count(and(gte(stories.firstDetectedAt, day), eq(stories.alertSuppressed, false)));
-  const newTotal24h = await count(gte(stories.firstDetectedAt, day));
-  const highOpen = await count(and(inArray(stories.priority, ["P0", "P1"]), inArray(stories.reviewStatus, ["new", "reviewing", "assigned"])));
-  const needsReview = await count(
-    and(eq(stories.reviewStatus, "new"), or(eq(stories.sensitive, true), eq(stories.verificationStatus, "unverified"))),
+  const fresh = and(gte(stories.firstDetectedAt, day), eq(stories.alertSuppressed, false));
+  const awaiting = and(eq(stories.reviewStatus, "new"), inArray(stories.priority, ["P0", "P1", "P2"]), gte(effectiveTime, week));
+  const metrics = {
+    newStories: await count(fresh),
+    newHigh: await count(and(fresh, inArray(stories.priority, ["P0", "P1"]))),
+    baseline24h: await count(and(gte(stories.firstDetectedAt, day), eq(stories.alertSuppressed, true))),
+    priorityOpen: await count(and(inArray(stories.priority, ["P0", "P1"]), inArray(stories.reviewStatus, OPEN))),
+    criticalOpen: await count(and(eq(stories.priority, "P0"), inArray(stories.reviewStatus, OPEN))),
+    awaitingReview: await count(awaiting),
+    awaitingSensitive: await count(and(awaiting, or(eq(stories.sensitive, true), eq(stories.verificationStatus, "unverified")))),
+  };
+
+  const withTopics = (rows: Omit<DashboardStory, "topics">[]): DashboardStory[] => rows.map((r) => ({ ...r, topics: storyTopics(r) }));
+  const priority = withTopics(
+    (await db
+      .select(dashboardCols)
+      .from(stories)
+      .innerJoin(sources, eq(sources.id, stories.sourceId))
+      .where(and(inArray(stories.priority, ["P0", "P1"]), inArray(stories.reviewStatus, OPEN)))
+      .orderBy(asc(stories.priority), desc(effectiveTime))
+      .limit(6)) as Omit<DashboardStory, "topics">[],
   );
-  const unreviewed = await count(eq(stories.reviewStatus, "new"));
-  const openFollowUps = (await first(
-    db
-      .select({
-        n: sql<number>`count(*)`.mapWith(Number),
-        overdue: sql<number>`sum(case when ${followUps.dueAt} < ${now} then 1 else 0 end)`.mapWith(Number),
-      })
-      .from(followUps)
-      .innerJoin(stories, eq(stories.id, followUps.storyId))
-      .where(and(isNull(followUps.completedAt), inArray(stories.reviewStatus, ["reviewing", "assigned"]))),
-  ))!;
-  const highPriority = (await db
-    .select(storyCols)
-    .from(stories)
-    .innerJoin(sources, eq(sources.id, stories.sourceId))
-    .where(and(inArray(stories.priority, ["P0", "P1"]), inArray(stories.reviewStatus, ["new", "reviewing", "assigned"])))
-    .orderBy(asc(stories.priority), desc(effectiveTime))
-    .limit(6)) as StoryListItem[];
-  const recent = (await db
-    .select(storyCols)
-    .from(stories)
-    .innerJoin(sources, eq(sources.id, stories.sourceId))
-    .where(and(inArray(stories.priority, ["P0", "P1", "P2"]), ne(stories.reviewStatus, "archived"), gte(effectiveTime, now - 72 * 3600_000)))
-    .orderBy(desc(effectiveTime))
-    .limit(8)) as StoryListItem[];
-  const srcs = await db
+  // Latest news skips what Priority news already shows, so nothing appears twice.
+  const shown = priority.map((p) => p.id);
+  const recent = withTopics(
+    (await db
+      .select(dashboardCols)
+      .from(stories)
+      .innerJoin(sources, eq(sources.id, stories.sourceId))
+      .where(
+        and(
+          inArray(stories.priority, ["P0", "P1", "P2"]),
+          ne(stories.reviewStatus, "archived"),
+          gte(effectiveTime, now - 72 * 3600_000),
+          shown.length ? notInArray(stories.id, shown) : undefined,
+        ),
+      )
+      .orderBy(desc(effectiveTime))
+      .limit(200)) as Omit<DashboardStory, "topics">[],
+  );
+  const topicCounts = Object.fromEntries(NEWS_TOPICS.map((t) => [t, recent.filter((r) => r.topics.includes(t)).length])) as Record<NewsTopic, number>;
+  const latest = (topic === "all" ? recent : recent.filter((r) => r.topics.includes(topic))).slice(0, LATEST_PER_TOPIC);
+
+  const fu = await db
+    .select({
+      storyId: stories.id,
+      title: stories.title,
+      priority: stories.priority,
+      dueAt: followUps.dueAt,
+      assigneeId: followUps.assigneeId,
+      assignee: users.name,
+      assigneeEmail: users.email,
+      assigneeAvatar: users.avatarVersion,
+    })
+    .from(followUps)
+    .innerJoin(stories, eq(stories.id, followUps.storyId))
+    .leftJoin(users, eq(users.id, followUps.assigneeId))
+    .where(and(isNull(followUps.completedAt), inArray(stories.reviewStatus, ["reviewing", "assigned"])))
+    .orderBy(sql`coalesce(${followUps.dueAt}, 9e15)`, asc(stories.priority));
+  const followUpSummary = {
+    open: fu.length,
+    mine: fu.filter((f) => f.assigneeId === me.id),
+    overdue: fu.filter((f) => f.dueAt != null && f.dueAt < now),
+    dueSoon: fu.filter((f) => f.dueAt != null && f.dueAt >= now && f.dueAt < now + 7 * 24 * 3600_000),
+    unassigned: fu.filter((f) => f.assigneeId == null).length,
+  };
+
+  const monitored = await db
     .select()
     .from(sources)
-    .where(and(eq(sources.verified, true), inArray(sources.method, ["rss", "html"])));
-  const lastDigest = await first(
-    db
-      .select()
-      .from(notifications)
-      .where(and(eq(notifications.kind, "brief"), eq(notifications.recipient, email)))
-      .orderBy(desc(notifications.createdAt)),
-  );
-  const lastAlert = await first(
-    db
-      .select({ createdAt: notifications.createdAt, status: notifications.status, subject: notifications.subject })
-      .from(notifications)
-      .where(and(eq(notifications.kind, "alert"), sql`${email} = any(string_to_array(replace(${notifications.recipient}, ' ', ''), ','))`))
-      .orderBy(desc(notifications.createdAt)),
-  );
+    .where(and(eq(sources.verified, true), inArray(sources.method, ["rss", "html"])))
+    .orderBy(asc(sources.name));
+  const lastCollectedAt = monitored.reduce<number | null>((m, s) => (s.enabled && s.lastSuccessAt && (!m || s.lastSuccessAt > m) ? s.lastSuccessAt : m), null);
   const failedDeliveries = (await first(
     db
       .select({ n: sql<number>`count(*)`.mapWith(Number) })
@@ -372,22 +412,7 @@ export async function getOverview(email: string, now = Date.now()) {
       .where(and(eq(notifications.status, "failed"), gte(notifications.createdAt, now - 7 * 24 * 3600_000))),
   ))!.n;
   const tick = await getTickState(db);
-  return {
-    newStories,
-    newTotal24h,
-    highOpen,
-    needsReview,
-    unreviewed,
-    openFollowUps: openFollowUps.n,
-    overdueFollowUps: openFollowUps.overdue ?? 0,
-    highPriority,
-    recent,
-    sources: srcs,
-    lastDigest,
-    lastAlert,
-    failedDeliveries,
-    tick,
-  };
+  return { metrics, priority, latest, topicCounts, recentTotal: recent.length, followUps: followUpSummary, sources: monitored, lastCollectedAt, failedDeliveries, tick };
 }
 
 export async function shellCounts() {

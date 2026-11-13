@@ -3,13 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionState } from "@/components/forms";
-import { can } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { updateOwnNotifications, updateOwnProfile } from "@/lib/auth/users";
 import { ROLES } from "@/lib/db/schema";
 import { approveAccessRequest, createAccessRequest, declineAccessRequest, setFeatureRequestStatus, submitFeatureRequest } from "@/lib/requests";
 import { FEATURE_REQUEST_STATUSES } from "@/lib/db/schema";
-import { BRIEF_TIMES } from "@/lib/notify/brief-schedule";
+import { BRIEF_TIMES, weekdaysMask } from "@/lib/notify/brief-schedule";
 
 const BRIEF_TIME = z.enum(["default", ...BRIEF_TIMES] as [string, ...string[]]);
 
@@ -57,9 +56,9 @@ export async function declineAccessRequestAction(fd: FormData) {
 export async function updateProfileAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   try {
     const user = await requireUser("manage_own_account");
-    await updateOwnProfile(user.id, String(fd.get("name") ?? ""));
+    const name = await updateOwnProfile(user.id, String(fd.get("name") ?? ""));
     revalidatePath("/", "layout");
-    return { ok: true, message: "Your profile was saved." };
+    return { ok: true, message: `Saved. You're now shown as ${name}.` };
   } catch (e) {
     return fail(e);
   }
@@ -69,15 +68,17 @@ export async function updateNotificationsAction(_p: ActionState, fd: FormData): 
   try {
     const user = await requireUser("manage_own_account");
     const on = (k: string) => fd.get(k) === "on";
+    const strings = (k: string) => fd.getAll(k).map(String);
+    // Only the signed-in person's own row is ever updated; access-request emails are limited to administrators there.
     await updateOwnNotifications(user.id, {
       notifyDigest: on("notifyDigest"),
       digestTime: ((t) => (t === "default" ? null : t))(BRIEF_TIME.parse(fd.get("digestTime") || "default")),
-      digestDays: z.enum(["daily", "weekdays"]).catch("daily").parse(fd.get("digestDays")),
-      digestScope: z.enum(["catholic", "all"]).catch("catholic").parse(fd.get("digestScope")),
+      briefWeekdays: weekdaysMask(strings("briefDay").map(Number)),
+      briefTopics: strings("briefTopic"),
       notifyAlerts: z.enum(["all", "p0", "none"]).parse(fd.get("notifyAlerts")),
+      alertTopics: on("alertTopicsLimit") ? strings("alertTopic") : null,
       notifyAssignments: on("notifyAssignments"),
-      // Only administrators receive access-request emails.
-      notifyAccessRequests: can(user.role, "manage_staff") ? on("notifyAccessRequests") : false,
+      notifyAccessRequests: on("notifyAccessRequests"),
     });
     revalidatePath("/", "layout");
     return { ok: true, message: `Saved. Your emails go to ${user.email}.` };

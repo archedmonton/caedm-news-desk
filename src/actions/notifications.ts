@@ -37,9 +37,10 @@ export async function runAlertsNowAction(_p: ActionState): Promise<ActionState> 
     const r = await processAlerts();
     await audit("notification.alerts_run", "notification", null, user.id, { status: r.status });
     revalidatePath("/", "layout");
-    if (r.status === "created") return { ok: true, message: `Alert created for ${r.storyIds.length} stories (see outbox).` };
+    if (r.status === "created")
+      return { ok: true, message: `Alert created for ${r.storyIds.length} stories, emailed to ${r.recipients} ${r.recipients === 1 ? "person" : "people"} (see outbox).` };
     if (r.status === "rate_limited") return { ok: true, message: `Alert suppressed by flood control: ${r.reason}.` };
-    if (r.status === "disabled") return { error: "Alerts are disabled in Settings." };
+    if (r.status === "disabled") return { error: "Alerts are turned off in Settings → Notification policies." };
     return { ok: true, message: "No stories currently qualify for an alert." };
   } catch (e) {
     return fail(e);

@@ -10,6 +10,7 @@ import {
   resetPriorityAction,
   setStatusWithResultAction,
 } from "@/actions/stories";
+import { Avatar } from "@/components/avatar";
 import { CategoryBadge, PriorityBadge, SampleBadge, StatusBadge, VerificationBadge } from "@/components/badges";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { HelpHint, HelpTrigger } from "@/components/help";
@@ -142,9 +143,19 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
             <CardHeader
               title="Follow-up"
               description={
-                fu
-                  ? `Assigned to ${d.followUp?.assignee || d.followUp?.assigneeEmail || "nobody"}${fu.dueAt ? ` · due ${formatDateTime(fu.dueAt)}` : ""}`
-                  : "Not assigned"
+                fu ? (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    {fu.assigneeId ? (
+                      <Avatar
+                        person={{ id: fu.assigneeId, name: d.followUp?.assignee, email: d.followUp?.assigneeEmail, avatarVersion: d.followUp?.assigneeAvatar }}
+                        size={20}
+                      />
+                    ) : null}
+                    {`Assigned to ${d.followUp?.assignee || d.followUp?.assigneeEmail || "nobody"}${fu.dueAt ? ` · due ${formatDateTime(fu.dueAt)}` : ""}`}
+                  </span>
+                ) : (
+                  "Not assigned"
+                )
               }
               help={<HelpHint topic="follow-up" label="Assigning a follow-up" />}
             />
@@ -204,12 +215,15 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                 ) : null}
                 <ul className="mt-4 space-y-3">
                   {d.notes.length === 0 ? <li className="text-sm text-muted">No notes yet.</li> : null}
-                  {d.notes.map(({ n, author, authorEmail }) => (
-                    <li key={n.id} className="rounded-lg bg-paper px-4 py-3">
-                      <p className="whitespace-pre-wrap text-sm text-ink">{n.body}</p>
-                      <p className="mt-1 text-xs text-subtle">
-                        {author || authorEmail || "System"} · {formatDateTime(n.createdAt)}
-                      </p>
+                  {d.notes.map(({ n, author, authorEmail, authorAvatar }) => (
+                    <li key={n.id} className="flex gap-3 rounded-lg bg-paper px-4 py-3">
+                      {n.authorId ? <Avatar person={{ id: n.authorId, name: author, email: authorEmail, avatarVersion: authorAvatar }} size={28} /> : null}
+                      <div className="min-w-0">
+                        <p className="whitespace-pre-wrap text-sm text-ink">{n.body}</p>
+                        <p className="mt-1 text-xs text-subtle">
+                          {author || authorEmail || "System"} · {formatDateTime(n.createdAt)}
+                        </p>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -260,7 +274,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
           ) : null}
 
           {canPrioritize ? (
-            <Card>
+            <Card id="change-priority" className="scroll-mt-6">
               <CardHeader title="Change priority" help={<HelpHint topic="change-priority" label="Changing a story's priority" />} />
               <div className="px-5 py-4">
                 <ActionForm action={overridePriorityAction} className="space-y-3">

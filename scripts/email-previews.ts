@@ -77,7 +77,7 @@ async function main() {
       windowStart: NOW - 24 * 3600_000,
       appUrl: app,
       totalStories: 8,
-      personal: { name: "Maria Santos", scope: "catholic", scheduleLabel: "Weekdays at 8:00 am" },
+      personal: { name: "Maria Santos", topicsLabel: "All Catholic news", scheduleLabel: "Weekdays at 8:00 am" },
     }),
     "daily-brief-empty": renderDigest({
       now: NOW,
@@ -86,7 +86,7 @@ async function main() {
       windowStart: NOW - 24 * 3600_000,
       appUrl: app,
       totalStories: 0,
-      personal: { name: "Maria Santos", scope: "catholic", scheduleLabel: "Every day at 7:30 am" },
+      personal: { name: "Maria Santos", topicsLabel: "Edmonton & Alberta, Vatican & Pope", scheduleLabel: "Every day at 7:30 am" },
     }),
     "priority-alert": renderAlert({
       now: NOW,

@@ -46,10 +46,11 @@ const TOPICS = {
       <List>
         <li>A summary of new stories, emailed to you at the time and on the days you choose (Edmonton time).</li>
         <li>
-          <strong>Catholic news only</strong> includes the Archdiocese, Catholic partners, Canadian Catholic and Vatican sources.{" "}
-          <strong>All monitored news</strong> adds government and other sources.
+          <strong>What to include</strong>: tick the kinds of news you want, such as <em>Edmonton &amp; Alberta Catholic news</em> or{" "}
+          <em>Vatican &amp; Pope</em>. A story appears if it matches any of your choices. <em>Other monitored news</em> adds the Government of
+          Alberta and other non-Catholic sources; <strong>All monitored news</strong> ticks everything.
         </li>
-        <li>Each brief covers the news since your previous one, so nothing is skipped or repeated. Weekday briefs on Monday cover the weekend.</li>
+        <li>Each brief covers the news since your previous one, so nothing is skipped or repeated. A Monday brief after a weekend off covers the weekend.</li>
         <li>If nothing new was published, no email is sent that day.</li>
         <li>It also lists the follow-ups assigned to you.</li>
         <li>It may arrive up to 15 minutes after the time you pick.</li>
@@ -60,8 +61,8 @@ const TOPICS = {
     title: "Send me a brief now",
     body: (
       <p>
-        Builds your personal brief from the last 24 hours, using your <em>Catholic news only</em> or <em>All monitored news</em> choice, and emails it
-        to you right away. It doesn&apos;t affect your scheduled brief. You can send one per minute.
+        Builds your personal brief from the last 24 hours, on the topics you chose, and emails it to you right away. It doesn&apos;t affect your
+        scheduled brief. You can send one per minute.
       </p>
     ),
   },
@@ -71,25 +72,31 @@ const TOPICS = {
       <List>
         <li>Separate emails for urgent stories, sent to your own work email only if you turn them on.</li>
         <li>
-          <strong>P0 Critical and P1 High</strong>: every alert. <strong>P0 Critical only</strong>: just the most serious. <strong>Off</strong>: check
-          the dashboard instead.
+          <strong>Critical and high priority</strong>: P0 and P1 stories. <strong>Critical only</strong>: just P0, the most serious.{" "}
+          <strong>No alert emails</strong>: check the Overview instead.
         </li>
-        <li>Alerts follow the shared alert hours and limits set by administrators. P0 may be allowed at any time.</li>
+        <li>
+          <strong>Only some topics</strong> (optional) limits high-priority (P1) alerts to the topics you tick. Critical (P0) alerts always reach you.
+        </li>
+        <li>Each email holds only the stories you chose. Alerts follow the alert hours and limits set by administrators.</li>
       </List>
     ),
   },
   "alert-rules": {
-    title: "Rules for everyone (administrators)",
+    title: "Notification policies (administrators)",
     body: (
       <List>
-        <li>These rules apply to everyone; there is no shared mailbox. Each person chooses what they receive at their own address.</li>
         <li>
-          <strong>Default brief time</strong> is used by people who don&apos;t pick their own. <strong>Lookback</strong> is the shortest period a
-          brief covers.
+          These apply to everyone. Each person still chooses what they receive in <strong>Notifications &amp; alerts</strong>, and saving a policy
+          never changes anyone&apos;s own choices.
         </li>
         <li>
-          <strong>Alert hours</strong> and the hourly and daily <strong>limits</strong> stop alert floods. Stories held back stay on the dashboard
-          and appear in the next brief.
+          <strong>Send news briefs</strong> and <strong>Send priority alerts</strong> pause or resume them for everyone.{" "}
+          <strong>Standard brief time</strong> is used by people who don&apos;t pick their own.
+        </li>
+        <li>
+          <strong>Alert hours</strong> and the per-person hourly and daily <strong>limits</strong> stop alert floods. Alerts held back are logged in
+          the Email outbox, and the stories stay on the Overview and appear in the person&apos;s next brief.
         </li>
       </List>
     ),
@@ -245,8 +252,9 @@ const TOPICS = {
     body: (
       <List>
         <li>
-          <strong>Healthy</strong>: the last check worked. <strong>Degraded</strong>: one or two checks in a row failed.{" "}
-          <strong>Failing</strong>: three or more in a row.
+          <strong>Healthy</strong>: read successfully in the last 30 hours. <strong>Stale</strong>: no error, but no successful read for over 30
+          hours, so the source isn&apos;t being refreshed. <strong>Degraded</strong>: one or two checks in a row failed. <strong>Failing</strong>:
+          three or more in a row. <strong>Disabled</strong> sources are turned off and counted separately.
         </li>
         <li>
           <strong>Awaiting first check</strong>: new; the first check stores current stories without sending alerts, so you aren&apos;t flooded.
@@ -425,6 +433,15 @@ const TOPICS = {
       </List>
     ),
   },
+  profile: {
+    title: "Your name",
+    body: (
+      <List>
+        <li>Your display name appears in the sidebar, Team management, follow-ups and notes. Changes show straight away.</li>
+        <li>Your work email is your sign-in and can only be changed by an administrator.</li>
+      </List>
+    ),
+  },
   password: {
     title: "Your password",
     body: (
@@ -554,19 +571,25 @@ export const HELP_CONTEXTS: Record<string, { heading: string; sections: Section[
         body: (
           <List>
             <li>
-              <strong>New stories</strong>: found in the last 24 hours (a source&apos;s first sync is stored without alerts).
+              <strong>New in the last 24 h</strong>: stories first found in the last day. Older items stored when a source is first added aren&apos;t
+              counted as new.
             </li>
             <li>
-              <strong>High-priority open</strong>: P0/P1 stories not yet covered or archived.
+              <strong>Priority stories open</strong>: P0 and P1 stories not yet covered or archived. They are listed first, under{" "}
+              <strong>Priority news</strong>.
             </li>
             <li>
-              <strong>Needs review</strong>: sensitive or unverified claims. Verify before any external use.
+              <strong>Awaiting review</strong>: P0 to P2 stories from the last 7 days that are still <em>New</em>, meaning nobody has marked them
+              reviewed yet. Sensitive or unverified ones are counted too; verify those before any external use.
             </li>
             <li>
-              <strong>Open follow-ups</strong>: stories someone is acting on, with overdue ones flagged.
+              <strong>Open follow-ups</strong>: stories someone is acting on, with yours and overdue ones counted.
             </li>
             <li>
-              <strong>Sources healthy</strong>: monitored sources whose last check succeeded.
+              <strong>Sources healthy</strong>: monitored sources read successfully in the last 30 hours, out of all those being monitored.
+            </li>
+            <li>
+              <strong>Latest Catholic news</strong> has a tab per topic. Stories already under Priority news aren&apos;t repeated there.
             </li>
             <li>Each number is a link to the matching stories.</li>
           </List>
@@ -675,12 +698,13 @@ export const HELP_CONTEXTS: Record<string, { heading: string; sections: Section[
         title: "What's here",
         body: (
           <p>
-            How often sources are refreshed, the priority keyword rules, feature requests and the audit log. Email choices are in{" "}
-            <strong>Notifications &amp; alerts</strong>; people and roles are in <strong>Team management</strong>. Only administrators can make
-            changes, and every change is recorded in the audit log.
+            Notification policies for everyone, how often sources are refreshed, the priority keyword rules, feature requests and the audit log.
+            Your own email choices are in <strong>Notifications &amp; alerts</strong>; people and roles are in <strong>Team management</strong>.
+            Only administrators can make changes, and every change is recorded in the audit log.
           </p>
         ),
       },
+      TOPICS["alert-rules"],
       TOPICS["email-mode"],
       TOPICS.refresh,
       TOPICS["priority-rules"],
@@ -744,11 +768,12 @@ export const HELP_CONTEXTS: Record<string, { heading: string; sections: Section[
         title: "Your account",
         body: (
           <p>
-            Your name, role and password. To choose which emails you receive, open <strong>Notifications &amp; alerts</strong>. To change your work
-            email or role, ask an administrator.
+            Your name, role and password. To choose which emails you receive, open <strong>Notifications &amp; alerts</strong>. To change your
+            work email or role, ask an administrator.
           </p>
         ),
       },
+      TOPICS.profile,
       TOPICS.password,
       TOPICS.roles,
     ],
@@ -761,7 +786,8 @@ export const HELP_CONTEXTS: Record<string, { heading: string; sections: Section[
         body: (
           <p>
             Every News Desk email goes to the work email you sign in with. There is no shared mailbox: each person chooses their own brief and
-            alerts here. Press <strong>Save my notifications</strong> after making changes.
+            alerts here, and your choices affect only you. The bar at the bottom shows when you have unsaved changes; press{" "}
+            <strong>Save my notifications</strong> to keep them. Security notices, such as a password change, are always sent.
           </p>
         ),
       },

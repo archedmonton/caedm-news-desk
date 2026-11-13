@@ -9,13 +9,40 @@ test("unauthenticated visitors are redirected to sign-in", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "News Desk" })).toBeVisible();
 });
 
-test("overview shows monitoring summary", async ({ page }) => {
+test("overview puts priority news first, then latest news by topic, follow-ups and monitoring", async ({ page }) => {
   await devSignIn(page);
-  await expect(page.getByRole("main").getByText("High-priority open", { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "High-priority alerts" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "My news brief" })).toBeVisible();
-  // Sample P0 story appears among high-priority alerts.
-  await expect(page.getByRole("link", { name: /emergency closure of parish hall/ }).first()).toBeVisible();
+  const main = page.getByRole("main");
+  for (const id of ["metric-new", "metric-priority", "metric-review", "metric-follow-ups", "metric-sources"]) await expect(main.getByTestId(id)).toBeVisible();
+  // Priority news is the first news section, above Latest news.
+  const priorityTop = (await main.getByRole("heading", { name: "Priority news" }).boundingBox())!.y;
+  expect(priorityTop).toBeLessThan((await main.getByRole("heading", { name: "Latest Catholic news" }).boundingBox())!.y);
+  // Sample P0 story appears in Priority news, with its actions.
+  const p0 = main.getByTestId("priority-story").filter({ hasText: /emergency closure of parish hall/ });
+  await expect(p0).toBeVisible();
+  await expect(p0.getByRole("link", { name: /Open original source/ })).toHaveAttribute("target", "_blank");
+  await expect(p0.getByRole("link", { name: /Assign follow-up/ })).toBeVisible();
+  await expect(p0.getByRole("link", { name: /Change priority/ })).toBeVisible();
+
+  // Topic tabs filter Latest news without repeating Priority news.
+  const priorityIds = await main.getByTestId("priority-story").getByRole("heading").allTextContents();
+  const latest = main.getByTestId("latest-story");
+  for (const t of await latest.getByRole("heading").allTextContents()) expect(priorityIds).not.toContain(t);
+  await main.getByRole("navigation", { name: "Latest news by topic" }).getByRole("link", { name: /Vatican & Pope/ }).click();
+  await expect(page).toHaveURL(/\?topic=vatican$/);
+  await expect(main.getByRole("navigation", { name: "Latest news by topic" }).getByRole("link", { name: /Vatican & Pope/ })).toHaveAttribute("aria-current", "page");
+
+  await expect(main.getByRole("heading", { name: "Follow-ups" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "News monitoring" })).toBeVisible();
+  await expect(main.getByTestId("monitoring-status")).toBeVisible();
+});
+
+test("the awaiting-review figure matches the News Feed it links to", async ({ page }) => {
+  await devSignIn(page);
+  const tile = page.getByTestId("metric-review");
+  const n = Number((await tile.locator("span").nth(1).textContent())?.trim());
+  await tile.click();
+  await expect(page).toHaveURL(/priority=relevant&status=new&from=/);
+  await expect(page.getByText(new RegExp(`^${n} (story|stories)`))).toBeVisible();
 });
 
 test("news feed search, filters, detail and original link", async ({ page }) => {
@@ -112,8 +139,9 @@ test("brief preview and simulated alert delivery to the signed-in person", async
   await devSignIn(page);
   await page.goto("/notifications");
   await expect(page.getByTestId("my-recipient")).toHaveText("dev.admin@caedm.ca");
-  await page.getByRole("radio", { name: /P0 Critical and P1 High/ }).check();
-  await page.getByRole("radio", { name: /All monitored news/ }).check();
+  await page.getByRole("radio", { name: /Critical and high priority/ }).check();
+  await page.getByRole("switch", { name: "Email me a daily news brief" }).check();
+  await page.getByRole("button", { name: "All monitored news" }).click();
   await page.getByRole("button", { name: "Save my notifications" }).click();
   await expect(page.getByText("Saved. Your emails go to dev.admin@caedm.ca.")).toBeVisible();
 
@@ -146,11 +174,16 @@ test("settings save and staff invitation flow with password sign-in", async ({ p
   await page.goto("/notifications");
   await page.waitForLoadState("networkidle");
   await expect(page.getByLabel("Recipient")).toHaveCount(0); // no shared mailbox to configure
-  await page.getByLabel("Default brief time").fill("07:45");
-  await page.getByRole("button", { name: "Save brief rules" }).click();
+  // Policies for everyone live in Settings, not beside each person's own choices.
+  await expect(page.getByLabel("Standard brief time")).toHaveCount(0);
+  await page.getByRole("link", { name: "Settings → Notification policies" }).click();
+  await page.getByLabel("Standard brief time").fill("07:45");
+  await page.getByRole("button", { name: "Save notification policies" }).click();
   await expect(page.getByText("Settings saved.").first()).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Default brief time")).toHaveValue("07:45");
+  await expect(page.getByLabel("Standard brief time")).toHaveValue("07:45");
+  await page.goto("/notifications");
+  await expect(page.getByLabel("Delivery time")).toContainText("Standard (7:45");
 
   await page.goto("/team");
   await page.waitForLoadState("networkidle");
@@ -209,7 +242,10 @@ test("members can review but not manage", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Team management" })).toHaveCount(0);
   await page.goto("/notifications");
   await expect(page.getByTestId("my-recipient")).toHaveText("dev.member@caedm.ca");
-  await expect(page.getByRole("heading", { name: "Rules for everyone" })).toHaveCount(0);
+  await expect(page.getByLabel("Standard brief time")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Settings → Notification policies" })).toHaveCount(0);
+  await page.goto("/settings#notification-policies");
+  await expect(page.getByRole("heading", { name: "Notification policies" })).toHaveCount(0);
   await page.goto("/sources");
   await expect(page.getByRole("button", { name: /monitoring|Check now/ })).toHaveCount(0);
   await page.goto("/news?q=Misericordia");
@@ -227,15 +263,17 @@ test("members can review but not manage", async ({ page }) => {
 test("personal brief: choose a time, send one now, and find help beside each feature", async ({ page }) => {
   await devSignIn(page);
   await page.getByRole("link", { name: "Notifications & alerts" }).first().click();
-  await page.getByRole("checkbox", { name: /Email me a news brief/ }).check();
-  await page.getByLabel("Time (Edmonton)").selectOption("07:30");
-  await page.getByLabel("Days").selectOption("weekdays");
-  await page.getByRole("radio", { name: /All monitored news/ }).check();
+  await page.getByRole("switch", { name: "Email me a daily news brief" }).check();
+  await page.getByLabel("Delivery time").selectOption("07:30");
+  await page.getByRole("button", { name: "Weekdays only" }).click();
+  await page.getByRole("button", { name: "All monitored news" }).click();
+  await expect(page.getByTestId("save-bar")).toContainText("You have unsaved changes");
   await page.getByRole("button", { name: "Save my notifications" }).click();
   await expect(page.getByText(/Saved\. Your emails go to/)).toBeVisible();
   await page.reload();
-  await expect(page.getByText(/Currently: Weekdays at 7:30/)).toBeVisible();
-  await expect(page.getByLabel("Time (Edmonton)")).toHaveValue("07:30");
+  await expect(page.getByTestId("brief-summary")).toContainText(/Weekdays at 7:30.*All monitored news/);
+  await expect(page.getByLabel("Delivery time")).toHaveValue("07:30");
+  await expect(page.getByRole("checkbox", { name: "Saturday" })).not.toBeChecked();
 
   await page.getByRole("button", { name: "Help: My news brief" }).click();
   const help = page.getByRole("dialog");

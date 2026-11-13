@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/primitives";
 import type { StoryListItem } from "@/lib/queries";
 import { formatDateTime } from "@/lib/time";
 
-function StatusButton({ storyId, status, label, icon }: { storyId: number; status: string; label: string; icon: React.ReactNode }) {
+export function StatusButton({ storyId, status, label, icon }: { storyId: number; status: string; label: string; icon: React.ReactNode }) {
   return (
     <form action={setStatusAction}>
       <input type="hidden" name="storyId" value={storyId} />

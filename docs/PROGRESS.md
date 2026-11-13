@@ -67,6 +67,48 @@ are blocked on IT approval, as intended.
    data.
 5. Enable the CAEDM feed, then verify and activate further expansion sources (see `docs/SOURCES.md`).
 
+## Change request 2026-11-10: notifications, Overview and My account redesign (not yet pushed)
+
+- **Notifications & alerts** holds only the signed-in person's choices:
+  - **Daily brief:** on/off, time, days of the week, and topics (six, combinable).
+  - **Priority alerts:** P0+P1, P0 only, or none, with optional topic limits for P1.
+  - **Other notifications:** assigned follow-ups, plus access requests for those allowed to handle them. Security
+    notices are always on.
+  - One save bar with unsaved-change feedback.
+- **Settings → Notification policies (admins):** organization-wide rules. Removed: the brief lookback (now automatic)
+  and the minimum alert priority (now each person's choice).
+- **Alerts are per person:** each person gets their own email with their share of the stories, and alert limits are
+  counted per person.
+- **Overview:**
+  - header with date, last update and monitoring status, and no spinner;
+  - five figures;
+  - Priority news first, with actions;
+  - Latest news by topic, without repeats;
+  - Follow-ups;
+  - News monitoring, with the new *stale* state (no success for 30 h).
+- **My account:**
+  - display name with validation, shown everywhere;
+  - profile photo: upload, crop, replace and remove, with initials as the fallback;
+  - account access and a notifications summary.
+- **Profile photos (built, switched off, 2026-11-13):**
+  - The owner chose not to offer photos yet, while Supabase is on the Free plan. `PROFILE_PHOTOS_ENABLED` (default
+    off) hides the upload controls, refuses the actions and makes `/api/avatars` answer 404; everyone shows initials.
+    The code and tests stay as a developer reference; how to switch it on is in `docs/DEPLOYMENT.md`.
+  - The server re-encodes each one to a 256 px WebP with metadata removed, and serves it only to signed-in staff.
+  - Storage is `AVATAR_STORAGE=database` (default) or `supabase`, a private bucket using a server-side secret key with
+    no SDK; see `docs/DEPLOYMENT.md`.
+  - `npm run check:prod` checks the bucket read-only.
+- **Migration `0005_profile_and_preferences`:** additive. Four columns, `user_avatars`, and a backfill of existing
+  choices.
+- **Tests:**
+  - `tests/unit/topics-health.test.ts`;
+  - `tests/integration/{preferences,avatars,avatar-storage}.test.ts`, the last against a local fake Storage server;
+  - `tests/e2e/{notifications,profile}.spec.ts`;
+  - screenshots from `tests/previews/ui-review.spec.ts` in `artifacts/ui-review/`.
+- **SMTP check, 2026-11-12 (no email sent):** from inside the CAEDM network, `s10ex2.network.caedm.ca:587` accepted
+  STARTTLS and the login. `64.141.20.79:587` timed out from inside, which doesn't settle whether Vercel can reach it;
+  rerun `npm run check:prod` from an outside network.
+
 ## Change request 2026-11-05 (2): self-service password reset (not yet pushed)
 
 - **Forgot your password?** on sign-in leads to `/forgot-password`. The emailed link opens `/reset-password/[token]`,

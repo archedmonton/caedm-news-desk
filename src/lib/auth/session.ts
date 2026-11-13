@@ -15,7 +15,7 @@ const IDLE_MS = 12 * 3600_000;
 const ABSOLUTE_MS = 7 * 24 * 3600_000;
 const TOUCH_EVERY_MS = 5 * 60_000;
 
-export type SessionUser = Pick<User, "id" | "email" | "name" | "role">;
+export type SessionUser = Pick<User, "id" | "email" | "name" | "role"> & { avatarVersion?: string | null };
 
 export async function createSession(userId: number) {
   const db = getDb();
@@ -65,6 +65,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
         name: users.name,
         role: users.role,
         status: users.status,
+        avatarVersion: users.avatarVersion,
       })
       .from(sessions)
       .innerJoin(users, eq(users.id, sessions.userId))
@@ -72,7 +73,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   );
   if (!row || row.status !== "active" || now - row.lastSeenAt > IDLE_MS) return null;
   if (now - row.lastSeenAt > TOUCH_EVERY_MS) await db.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.id, row.sid));
-  return { id: row.id, email: row.email, name: row.name, role: row.role };
+  return { id: row.id, email: row.email, name: row.name, role: row.role, avatarVersion: row.avatarVersion };
 });
 
 export async function requireUser(permission: Permission = "read_news"): Promise<SessionUser> {

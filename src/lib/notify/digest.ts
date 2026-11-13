@@ -4,12 +4,15 @@ import { followUps, notifications, notificationStories, sources, stories, users,
 import { env } from "../env";
 import { getSettings } from "../settings";
 import { edmontonDateKey, formatTime, scheduledInstantForDay, zonedParts } from "../time";
-import { briefScheduleLabel } from "./brief-schedule";
+import { briefScheduleLabel, sendsOn } from "./brief-schedule";
 import { dispatchNotification, type DeliveryMode } from "./dispatch";
 import { renderDigest, type DigestFollowUp, type DigestSection, type EmailStory } from "./templates/emails";
+import { matchesTopics, storyTopics, topicsSummary } from "./topics";
 
 const MAX_PER_SECTION = 8;
-const MAX_WINDOW_HOURS = 72;
+/** A brief covers at least the last day and reaches back to the person's previous brief, up to a week (Monday-only briefs). */
+export const BRIEF_LOOKBACK_HOURS = 24;
+const MAX_WINDOW_HOURS = 7 * 24;
 const CATCH_UP_HOURS = 4;
 const RANK = { P0: 0, P1: 1, P2: 2, P3: 3 } as const;
 
@@ -26,13 +29,8 @@ type SectionKey = (typeof SECTION_DEFS)[number]["key"];
 
 type Row = Story & { publisher: string; orgType: string };
 
-/** Source types counted as Catholic news for personal briefs set to "Catholic news only". */
-export const CATHOLIC_ORG_TYPES = ["archdiocese", "catholic_partner", "catholic_national", "vatican"];
-
-export type BriefScope = "catholic" | "all";
-
-/** A personal brief: news for one person, at their time and in their scope. */
-type BriefFor = { user: Pick<User, "id" | "name" | "email">; scope: BriefScope; scheduleLabel: string };
+/** A personal brief: news for one person, at their time and on their chosen topics. */
+type BriefFor = { user: Pick<User, "id" | "name" | "email">; topics: readonly string[]; scheduleLabel: string };
 
 export function sectionFor(s: Pick<Row, "priority" | "category" | "geoRelevance" | "orgType">): SectionKey {
   if (s.priority === "P0" || s.priority === "P1") return "top";
@@ -68,9 +66,7 @@ export type DigestBuild = {
   followUps: DigestFollowUp[];
 };
 
-/** Covers at least the lookback period, reaches back to the previous brief, and never more than 72 h. */
 async function windowSince(db: DB, now: number, previous: SQL) {
-  const settings = await getSettings(db);
   const last = await first(
     db
       .select({ createdAt: notifications.createdAt })
@@ -78,13 +74,16 @@ async function windowSince(db: DB, now: number, previous: SQL) {
       .where(and(previous, inArray(notifications.status, ["sent", "simulated"])))
       .orderBy(desc(notifications.createdAt)),
   );
-  const lookbackStart = now - settings.digestLookbackHours * 3600_000;
+  const lookbackStart = now - BRIEF_LOOKBACK_HOURS * 3600_000;
   return Math.max(Math.min(last?.createdAt ?? lookbackStart, lookbackStart), now - MAX_WINDOW_HOURS * 3600_000);
 }
 
+/** Where the person's next scheduled brief would start, for the preview. */
+export const personalBriefWindow = (db: DB, userId: number, now = Date.now()) => windowSince(db, now, like(notifications.dedupeKey, `brief:${userId}:%`));
+
 /**
  * Assemble (but do not store) a brief for `now`. A personal brief covers everything in its own window, filtered to
- * the person's chosen scope. Without `personal` (the `digest:preview` CLI) it skips stories earlier team briefs covered.
+ * the person's chosen topics. Without `personal` (the `digest:preview` CLI) it skips stories earlier team briefs covered.
  */
 export async function buildDigest(
   db: DB = getDb(),
@@ -106,12 +105,13 @@ export async function buildDigest(
       and(
         ne(stories.reviewStatus, "archived"),
         personal ? undefined : notInArray(stories.id, alreadyDigested),
-        personal?.scope === "catholic" ? inArray(sources.orgType, CATHOLIC_ORG_TYPES) : undefined,
         sql`${effective} >= ${windowStart}`,
         sql`${stories.firstDetectedAt} <= ${now}`,
       ),
     );
-  const rows = found.map((r): Row => ({ ...r.s, publisher: r.publisher, orgType: r.orgType }));
+  const rows = found
+    .map((r): Row => ({ ...r.s, publisher: r.publisher, orgType: r.orgType }))
+    .filter((r) => !personal || matchesTopics(storyTopics(r), personal.topics));
 
   rows.sort((a, b) => RANK[a.priority] - RANK[b.priority] || (b.publishedAt ?? b.firstDetectedAt) - (a.publishedAt ?? a.firstDetectedAt));
 
@@ -164,27 +164,25 @@ export async function buildDigest(
     windowStart,
     appUrl: env().APP_URL,
     totalStories: rows.length,
-    personal: personal && { name: personal.user.name || personal.user.email, scope: personal.scope, scheduleLabel: personal.scheduleLabel },
+    personal: personal && { name: personal.user.name || personal.user.email, topicsLabel: topicsSummary(personal.topics), scheduleLabel: personal.scheduleLabel },
   });
   return { ...rendered, storyIds: included, windowStart, sections, followUps: followUpsOut };
 }
-
-const SCOPE_LABEL: Record<BriefScope, string> = { catholic: "Catholic news only", all: "all monitored news" };
 
 const briefColumns = {
   id: users.id,
   name: users.name,
   email: users.email,
   digestTime: users.digestTime,
-  digestDays: users.digestDays,
-  digestScope: users.digestScope,
+  briefWeekdays: users.briefWeekdays,
+  briefTopics: users.briefTopics,
 };
 type BriefUser = Pick<User, keyof typeof briefColumns>;
 
-function isWeekend(now: number) {
+/** 0 = Sunday, on the Edmonton calendar. */
+export function edmontonWeekday(now: number) {
   const p = zonedParts(now);
-  const day = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
-  return day === 0 || day === 6;
+  return new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
 }
 
 async function storePersonalBrief(
@@ -207,7 +205,7 @@ async function storePersonalBrief(
         html: built.html,
         text: built.text,
         status: "pending",
-        meta: { userId: u.id, storyCount: built.storyIds.length, windowStart: built.windowStart, scope: u.digestScope, ...meta },
+        meta: { userId: u.id, storyCount: built.storyIds.length, windowStart: built.windowStart, topics: u.briefTopics, ...meta },
         createdAt: now,
       })
       .onConflictDoNothing()
@@ -221,8 +219,8 @@ async function storePersonalBrief(
 export type PersonalBriefRun = { sent: number; empty: number };
 
 /**
- * Personal briefs for everyone who turned them on, each at their own Edmonton time. Idempotent per person per
- * day (`brief:<user>:<date>`). A day with nothing new in the person's scope is recorded as skipped, not emailed,
+ * Personal briefs for everyone who turned them on, each at their own Edmonton time and days. Idempotent per person
+ * per day (`brief:<user>:<date>`). A day with nothing new on the person's topics is recorded as skipped, not emailed,
  * and a brief whose time passed more than 4 h before the next refresh is not sent late.
  */
 export async function runPersonalBriefs(db: DB = getDb(), now = Date.now()): Promise<PersonalBriefRun> {
@@ -234,15 +232,15 @@ export async function runPersonalBriefs(db: DB = getDb(), now = Date.now()): Pro
     .from(users)
     .where(and(eq(users.status, "active"), eq(users.notifyDigest, true)));
   const dateKey = edmontonDateKey(now);
-  const weekend = isWeekend(now);
+  const weekday = edmontonWeekday(now);
   for (const u of people) {
-    if (u.digestDays === "weekdays" && weekend) continue;
+    if (!sendsOn(u.briefWeekdays, weekday)) continue;
     const scheduled = scheduledInstantForDay(now, u.digestTime ?? settings.digestTime);
     if (now < scheduled || now > scheduled + CATCH_UP_HOURS * 3600_000) continue;
     const dedupeKey = `brief:${u.id}:${dateKey}`;
     if (await first(db.select({ id: notifications.id }).from(notifications).where(eq(notifications.dedupeKey, dedupeKey)))) continue;
     const windowStart = await windowSince(db, now, like(notifications.dedupeKey, `brief:${u.id}:%`));
-    const personal = { user: u, scope: u.digestScope, scheduleLabel: briefScheduleLabel(u, settings.digestTime) };
+    const personal = { user: u, topics: u.briefTopics, scheduleLabel: briefScheduleLabel(u, settings.digestTime) };
     const built = await buildDigest(db, now, { personal, windowStart });
     if (built.storyIds.length === 0 && built.followUps.length === 0) {
       await db
@@ -253,7 +251,7 @@ export async function runPersonalBriefs(db: DB = getDb(), now = Date.now()): Pro
           recipient: u.email,
           subject: `Personal brief for ${u.name || u.email}: nothing new`,
           status: "skipped",
-          lastError: `No new stories (${SCOPE_LABEL[u.digestScope]}) since ${formatTime(windowStart)}, so no email was sent.`,
+          lastError: `No new stories (${topicsSummary(u.briefTopics)}) since ${formatTime(windowStart)}, so no email was sent.`,
           meta: { userId: u.id, storyCount: 0, windowStart },
           createdAt: now,
         })
@@ -270,7 +268,7 @@ export async function runPersonalBriefs(db: DB = getDb(), now = Date.now()): Pro
 export const BRIEF_NOW_GUARD_MS = 60_000;
 
 /**
- * "Send me a brief now": the last lookback period, emailed immediately. Doesn't move the scheduled brief's window.
+ * "Send me a brief now": the last day, emailed immediately. Doesn't move the scheduled brief's window.
  * `opId` (one per click) makes a repeated request return the first result instead of sending again.
  */
 export async function sendBriefNow(
@@ -279,7 +277,6 @@ export async function sendBriefNow(
   now = Date.now(),
   opts: { opId?: string; delivery?: DeliveryMode } = {},
 ) {
-  const settings = await getSettings(db);
   const u = await first(
     db
       .select(briefColumns)
@@ -308,8 +305,8 @@ export async function sendBriefNow(
       ),
   );
   if (recent) throw new Error("A brief was just sent to you. Please wait a minute before sending another.");
-  const windowStart = now - settings.digestLookbackHours * 3600_000;
-  const built = await buildDigest(db, now, { personal: { user: u, scope: u.digestScope, scheduleLabel: "Sent on request" }, windowStart });
+  const windowStart = now - BRIEF_LOOKBACK_HOURS * 3600_000;
+  const built = await buildDigest(db, now, { personal: { user: u, topics: u.briefTopics, scheduleLabel: "Sent on request" }, windowStart });
   const stored = await storePersonalBrief(db, u, built, dedupeKey, now, { onDemand: true, op: opts.opId }, opts.delivery);
   if (!stored) throw new Error("A brief was just sent to you. Please wait a minute before sending another.");
   return { notificationId: stored.id, status: stored.status, error: stored.error, storyCount: built.storyIds.length, recipient: u.email, duplicate: false };

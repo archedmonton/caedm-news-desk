@@ -5,6 +5,7 @@ import { setStatusAction } from "@/actions/stories";
 import { PriorityBadge, StatusBadge } from "@/components/badges";
 import { SubmitButton } from "@/components/forms";
 import { HelpHint } from "@/components/help";
+import { Avatar } from "@/components/avatar";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/story-row";
 import { Card } from "@/components/ui/primitives";
@@ -85,7 +86,12 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
                       {r.title}
                     </Link>
                     <p className="mt-0.5 text-xs text-subtle">
-                      {r.sourceName} · <span className="text-muted">{r.assignee || r.assigneeEmail || "Unassigned"}</span> ·{" "}
+                      {r.sourceName} ·{" "}
+                      <span className="inline-flex items-center gap-1 align-middle text-muted">
+                        {r.assigneeId ? <Avatar person={{ id: r.assigneeId, name: r.assignee, email: r.assigneeEmail, avatarVersion: r.assigneeAvatar }} size={18} /> : null}
+                        {r.assignee || r.assigneeEmail || "Unassigned"}
+                      </span>{" "}
+                      ·{" "}
                       <span className={overdue ? "font-medium text-p0" : ""}>{r.dueAt ? `Due ${formatDateTime(r.dueAt)}` : "No due date"}</span>
                     </p>
                     {r.lastNote ? (

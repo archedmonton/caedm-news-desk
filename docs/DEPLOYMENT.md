@@ -136,6 +136,96 @@ Migration `0004_password_resets` adds one table, `password_resets`. It's additiv
 it runs on the next deploy like the others. Reset links use `APP_URL`, which must be the public HTTPS address.
 Resets, like sign-in, stay disabled until the production access gate is open.
 
+## Notification preferences and profile pictures (since migration 0005)
+
+Migration `0005_profile_and_preferences` is additive:
+
+- four nullable or defaulted columns on `users` (`brief_weekdays`, `brief_topics`, `alert_topics`, `avatar_version`);
+- one new table, `user_avatars`;
+- two `UPDATE`s that carry existing choices over: weekday briefs become Monday to Friday, and "all monitored news"
+  becomes every topic.
+
+Nothing is dropped. The older `digest_days` and `digest_scope` columns stay and are kept in step.
+
+### Profile photos: built, switched off (developer reference)
+
+Photo upload on **My account** is finished and tested but **off in production** (`PROFILE_PHOTOS_ENABLED` unset or
+`false`). While it's off, the upload controls are hidden, the upload and remove actions refuse, `/api/avatars/…`
+answers 404, and everyone shows as initials. Display names can still be changed. The `avatar_version` column and
+`user_avatars` table exist but stay empty.
+
+To switch it on later:
+
+1. Choose where photos are kept (below). The database needs no setup; Supabase Storage needs steps 1–4 of the
+   section after this one.
+2. Set `PROFILE_PHOTOS_ENABLED=true` in Vercel (Production) and redeploy.
+3. Restore the photo help: the `profile` topic in `src/components/help-content.tsx` and the My account section of
+   `docs/USER-GUIDE.md` (both described photos before they were switched off; see git history).
+4. Test locally first: `PROFILE_PHOTOS_ENABLED=true npx playwright test tests/e2e/profile.spec.ts`. Without it, that
+   spec instead checks that photos are off.
+
+Profile pictures are re-encoded on the server to one small 256 px WebP per person (typically 5–20 KB, with camera
+and location details removed) and served only to signed-in staff from `/api/avatars/<id>?v=<version>`. Where they
+are kept depends on `AVATAR_STORAGE`:
+
+- `database` (default): in Postgres, table `user_avatars`. Nothing to set up.
+- `supabase`: in a **private** Supabase Storage bucket. The browser never talks to Supabase: the server uploads and
+  reads with a secret key, and the bucket has no public access.
+
+Both work on the Supabase **Free plan**. Fifty staff photos come to about 1 MB, against 500 MB of database or 1 GB
+of file storage. Image transformations, which are paid, aren't used: the server already resizes the photo.
+
+### Moving profile pictures to Supabase Storage (optional)
+
+1. **Create the bucket.** Supabase dashboard → **Storage** → **New bucket**:
+   - Name: `avatars`.
+   - **Public bucket: off.**
+   - Restrict file size: on, **1 MB**.
+   - Allowed MIME types: `image/webp`.
+
+   Don't add any policies: with none, the public (publishable) key can't read or write anything in the bucket.
+
+   Or, in **SQL Editor**:
+
+   ```sql
+   insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+   values ('avatars', 'avatars', false, 1048576, array['image/webp']);
+   ```
+
+2. **Create a secret key for News Desk.** **Project Settings → API Keys → Secret keys → Add new secret key**, named
+   `news-desk-avatars`. Copy the `sb_secret_…` value. A separate key can be revoked on its own if it ever leaks. (The
+   legacy `service_role` key also works, but Supabase is retiring legacy keys.)
+
+   The key bypasses Row Level Security for the whole project, so treat it like `DATABASE_URL`: server-only, never in
+   a `NEXT_PUBLIC_` variable, never in chat or email.
+
+3. **Add the variables in Vercel.** **Project → Settings → Environment Variables**, Production only. Mark the key
+   **Sensitive**.
+
+   | Name | Value |
+   | --- | --- |
+   | `AVATAR_STORAGE` | `supabase` |
+   | `SUPABASE_URL` | `https://<project-ref>.supabase.co` (Project Settings → Data API) |
+   | `SUPABASE_SECRET_KEY` | the `sb_secret_…` key |
+   | `SUPABASE_AVATAR_BUCKET` | `avatars` (optional; this is the default) |
+
+   Add the same lines to `.env.vercel` so the check below can use them.
+
+4. **Check it** from your computer: `npm run check:prod`. It reads the bucket settings and lists at most one object;
+   it changes nothing. Expect `✓ Supabase Storage (bucket "avatars"): private, key accepted`.
+
+5. **Redeploy**, upload a photo under **My account**, and confirm `users/<id>.webp` appears in the bucket.
+
+Pictures saved in the database before the switch keep showing, and move to the bucket when the person next uploads
+one. To switch back, set `AVATAR_STORAGE=database`. Anyone who uploaded while Storage was on then shows initials until
+they upload again; their pictures stay in the bucket.
+
+Note: Storage objects aren't included in database backups. That's acceptable for profile photos, which people can
+upload again.
+
+Server actions accept request bodies up to 3 MB (`next.config.ts`). Uploads are cropped and shrunk in the browser
+first, so a real one is far smaller.
+
 ## Production readiness checklist
 
 - [ ] Vercel non-profit/in-house use confirmed in writing by Vercel

@@ -303,8 +303,9 @@ describe("personal email notifications", () => {
 
     await upsertStory(db, await sourceBySlug(db, "caedm"), item("Archbishop of Edmonton hospitalized in emergency"), { ...opts, now: NOW + 60_000 });
     await processAlerts(db, NOW + 120_000);
-    const p0Alert = (await db.select().from(notifications).where(eq(notifications.kind, "alert"))).at(-1)!;
-    expect(p0Alert.recipient).toBe("all.alerts@caedm.ca, p0.only@caedm.ca");
+    // One email per person, each holding only their own stories.
+    const p0Alerts = (await db.select().from(notifications).where(eq(notifications.kind, "alert"))).slice(1);
+    expect(p0Alerts.map((n) => n.recipient).sort()).toEqual(["all.alerts@caedm.ca", "p0.only@caedm.ca"]);
   });
 
   it("emails the assignee unless they assigned themselves or opted out", async () => {

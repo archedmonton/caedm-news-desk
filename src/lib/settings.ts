@@ -16,16 +16,16 @@ const hhmm = z.string().refine((v) => {
 
 export const settingsSchema = z.object({
   checkIntervalMinutes: z.coerce.number().int().min(15).max(1440),
+  // Notification policies (Settings). Each person chooses what they receive within these.
   /** Master switch for everyone's personal briefs. */
   digestEnabled: z.boolean(),
-  /** Default brief time for people who don't choose their own. */
+  /** Brief time for people who don't choose their own. */
   digestTime: hhmm,
-  digestLookbackHours: z.coerce.number().int().min(6).max(72),
   alertsEnabled: z.boolean(),
-  alertMinPriority: z.enum(["P0", "P1"]),
   alertWindowStart: hhmm,
   alertWindowEnd: hhmm,
   alertP0BypassWindow: z.boolean(),
+  /** Per person. */
   alertMaxPerHour: z.coerce.number().int().min(1).max(20),
   alertMaxPerDay: z.coerce.number().int().min(1).max(100),
 });
@@ -36,9 +36,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   checkIntervalMinutes: 15,
   digestEnabled: true,
   digestTime: "08:00",
-  digestLookbackHours: 24,
   alertsEnabled: true,
-  alertMinPriority: "P1",
   alertWindowStart: "07:00",
   alertWindowEnd: "21:00",
   alertP0BypassWindow: true,

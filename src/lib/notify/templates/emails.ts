@@ -60,14 +60,14 @@ export function renderDigest(opts: {
   appUrl: string;
   totalStories: number;
   /** Set for a personal brief: addressed to one person, with only their follow-ups. */
-  personal?: { name: string; scope: "catholic" | "all"; scheduleLabel: string };
+  personal?: { name: string; topicsLabel: string; scheduleLabel: string };
 }): RenderedEmail {
   const date = formatLongDate(opts.now);
   const p = opts.personal;
   const subject = p ? `Your CAEDM News Brief | ${date}` : `CAEDM Morning News Brief | ${date}`;
-  const scopeNote = p ? (p.scope === "catholic" ? " from Catholic sources" : " from all monitored sources") : "";
+  const scopeNote = p ? ` on your topics (${p.topicsLabel})` : "";
   const count = opts.totalStories ? `${opts.totalStories} new ${opts.totalStories === 1 ? "story" : "stories"}` : "No new stories";
-  const intro = `${p ? `<p style="font-size:15px;margin:16px 0 0">Hello ${esc(p.name)},</p>` : ""}<p style="font-size:14px;color:${COLORS.muted};margin:${p ? "6px" : "16px"} 0 4px">${count}${scopeNote} since ${esc(formatDateTime(opts.windowStart))} (Edmonton time).</p>`;
+  const intro = `${p ? `<p style="font-size:15px;margin:16px 0 0">Hello ${esc(p.name)},</p>` : ""}<p style="font-size:14px;color:${COLORS.muted};margin:${p ? "6px" : "16px"} 0 4px">${count}${esc(scopeNote)} since ${esc(formatDateTime(opts.windowStart))} (Edmonton time).</p>`;
   const nonEmpty = opts.sections.filter((s) => s.stories.length);
   const sectionsHtml = nonEmpty.length
     ? nonEmpty
@@ -106,7 +106,7 @@ ${
         ? `<p style="font-size:12px;color:${COLORS.muted};margin:24px 0 0"><a href="${safeHref(settingsUrl)}" style="color:${COLORS.accent}">Change the time or content of this brief, or turn it off</a></p>`
         : ""),
     footerNote: p
-      ? `Your personal brief (${p.scheduleLabel}, ${p.scope === "catholic" ? "Catholic news only" : "all monitored news"}), generated ${formatTime(opts.now)} America/Edmonton.`
+      ? `Your personal brief (${p.scheduleLabel}, ${p.topicsLabel}), generated ${formatTime(opts.now)} America/Edmonton.`
       : `Scheduled daily briefing generated ${formatTime(opts.now)} America/Edmonton.`,
   });
   const text = [

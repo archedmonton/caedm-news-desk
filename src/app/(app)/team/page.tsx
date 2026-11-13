@@ -3,6 +3,7 @@ import { deleteStaffAction, inviteStaffAction, sendPasswordResetAction, setStaff
 import { AccessRequestsCard } from "@/components/access-requests";
 import { ActionForm, ConfirmSubmit, SubmitButton } from "@/components/forms";
 import { HelpHint } from "@/components/help";
+import { Avatar } from "@/components/avatar";
 import { PageHeader } from "@/components/page-header";
 import { Badge, Card, CardHeader, Field, Input, Select } from "@/components/ui/primitives";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from "@/lib/auth/permissions";
@@ -85,12 +86,17 @@ export default async function TeamPage() {
                 {staff.map((u) => (
                   <tr key={u.id}>
                     <td className="px-5 py-2.5">
-                      <div className="font-medium text-ink">
-                        {u.name || "—"}
-                        {u.id === user.id ? <span className="ml-1 text-xs font-normal text-muted">(you)</span> : null}
-                        {u.isDeveloper ? <Badge className="ml-2 border-gold-300 bg-gold-100 text-gold-800">Developer</Badge> : null}
+                      <div className="flex items-center gap-2.5">
+                        <Avatar person={u} size={32} />
+                        <div className="min-w-0">
+                          <div className="font-medium text-ink">
+                            {u.name || "—"}
+                            {u.id === user.id ? <span className="ml-1 text-xs font-normal text-muted">(you)</span> : null}
+                            {u.isDeveloper ? <Badge className="ml-2 border-gold-300 bg-gold-100 text-gold-800">Developer</Badge> : null}
+                          </div>
+                          <div className="text-xs text-muted">{u.email}</div>
+                        </div>
                       </div>
-                      <div className="text-xs text-muted">{u.email}</div>
                     </td>
                     <td className="px-3 py-2.5">
                       <form action={setStaffRoleAction} className="flex items-center gap-1">

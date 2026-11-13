@@ -29,6 +29,8 @@ const nextConfig: NextConfig = {
   // PGlite (local dev) loads its WASM/data files from node_modules at runtime.
   serverExternalPackages: ["@electric-sql/pglite"],
   poweredByHeader: false,
+  // Profile pictures are cropped and shrunk in the browser first; this leaves room for a large PNG fallback.
+  experimental: { serverActions: { bodySizeLimit: "3mb" } },
   // The floating dev indicator sits over the sidebar's sign-out control.
   devIndicators: false,
   // Lets the Playwright server build into its own directory alongside a running dev server.

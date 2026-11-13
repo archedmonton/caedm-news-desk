@@ -34,7 +34,7 @@ export async function runTick(opts: { trigger: TickTrigger; db?: DB; log?: (m: s
   try {
     const checks = await runDueChecks({ db, log, force: opts.force });
     const alert = await processAlerts(db);
-    if (alert.status === "created") log(`[alerts] alert #${alert.notificationId} for ${alert.storyIds.length} stories`);
+    if (alert.status === "created") log(`[alerts] ${alert.storyIds.length} stories alerted to ${alert.recipients} people`);
     if (alert.status === "rate_limited") log(`[alerts] suppressed: ${alert.reason}`);
     const briefs = await runPersonalBriefs(db);
     if (briefs.sent || briefs.empty) log(`[briefs] ${briefs.sent} personal briefs sent, ${briefs.empty} with nothing new`);

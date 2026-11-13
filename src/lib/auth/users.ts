@@ -21,9 +21,12 @@ import { env, publicAppUrl } from "../env";
 import { sha256 } from "../ingest/url";
 import { dispatchNotification, type DeliveryMode } from "../notify/dispatch";
 import { notifyPasswordChanged } from "../notify/personal";
+import { MON_TO_FRI } from "../notify/brief-schedule";
 import { renderInvite } from "../notify/templates/emails";
+import { cleanTopics, NEWS_TOPICS } from "../notify/topics";
 import { isAllowedEmail } from "./access";
 import { hashPassword, passwordProblem, randomToken, verifyPassword } from "./password";
+import { can } from "./permissions";
 
 export const INVITE_TTL_MS = 72 * 3600_000;
 export const MAX_FAILED = 5;
@@ -193,8 +196,7 @@ export async function acceptInvitation(input: { token: string; name: string; pas
   if (!inv) throw new Error("This invitation is invalid, expired or already used.");
   const problem = passwordProblem(input.password);
   if (problem) throw new Error(problem);
-  const name = input.name.trim().slice(0, 100);
-  if (!name) throw new Error("Please enter your name.");
+  const name = normalizeDisplayName(input.name);
   const passwordHash = await hashPassword(input.password);
   const user = await first(db.select().from(users).where(eq(users.email, inv.email)));
   if (!user) throw new Error("Invited account no longer exists.");
@@ -299,27 +301,70 @@ export type NotificationPreferences = {
   notifyDigest: boolean;
   /** "HH:MM" Edmonton, or null to follow the default brief time. */
   digestTime?: string | null;
-  digestDays?: "daily" | "weekdays";
-  digestScope?: "catholic" | "all";
+  /** Bitmask, bit 0 = Sunday. */
+  briefWeekdays?: number;
+  briefTopics?: string[];
   notifyAlerts: "all" | "p0" | "none";
+  /** Limits P1 alerts to these topics; null = every topic. */
+  alertTopics?: string[] | null;
   notifyAssignments: boolean;
   notifyAccessRequests: boolean;
 };
 
-export async function updateOwnProfile(userId: number, nameRaw: string, db: DB = getDb()) {
-  const name = nameRaw.trim().slice(0, 100);
+export const MAX_NAME_LENGTH = 100;
+
+/** Trims and collapses spaces. Rejects empty names, email addresses and characters that could disguise a name. */
+export function normalizeDisplayName(raw: string) {
+  const name = raw.normalize("NFC").replace(/\s+/g, " ").trim();
   if (!name) throw new Error("Please enter your name.");
-  await db.update(users).set({ name, updatedAt: Date.now() }).where(eq(users.id, userId));
-  await audit("account.updated", "user", userId, userId, { name }, db);
+  if (name.length > MAX_NAME_LENGTH) throw new Error(`Please keep your name to ${MAX_NAME_LENGTH} characters or fewer.`);
+  if (/[\p{Cc}‪-‮⁦-⁩<>]/u.test(name)) throw new Error("Your name can't include symbols such as < or >.");
+  if (name.includes("@")) throw new Error("Please enter your name, not an email address.");
+  if (!/\p{L}/u.test(name)) throw new Error("Your name needs at least one letter.");
+  return name;
 }
 
-/** Every email goes to the person's own sign-in address; they only choose what they receive. */
+/** Only the name changes: email, role and permissions are never touched here. */
+export async function updateOwnProfile(userId: number, nameRaw: string, db: DB = getDb()) {
+  const name = normalizeDisplayName(nameRaw);
+  const before = await first(db.select({ name: users.name }).from(users).where(eq(users.id, userId)));
+  if (!before) throw new Error("Account not found.");
+  if (before.name !== name) {
+    await db.update(users).set({ name, updatedAt: Date.now() }).where(eq(users.id, userId));
+    await audit("account.updated", "user", userId, userId, { from: before.name, name }, db);
+  }
+  return name;
+}
+
+/**
+ * Every email goes to the person's own sign-in address; they only choose what they receive. The older
+ * digest_days/digest_scope columns are kept in step, so a rollback still honours the choice.
+ */
 export async function updateOwnNotifications(userId: number, prefs: NotificationPreferences, db: DB = getDb()) {
-  await db
-    .update(users)
-    .set({ ...prefs, updatedAt: Date.now() })
-    .where(eq(users.id, userId));
-  await audit("account.notifications_updated", "user", userId, userId, prefs, db);
+  const me = await first(db.select({ role: users.role, briefWeekdays: users.briefWeekdays, briefTopics: users.briefTopics }).from(users).where(eq(users.id, userId)));
+  if (!me) throw new Error("Account not found.");
+  const briefWeekdays = (prefs.briefWeekdays ?? me.briefWeekdays) & 127;
+  const briefTopics = cleanTopics(prefs.briefTopics ?? me.briefTopics);
+  if (prefs.notifyDigest && !briefWeekdays) throw new Error("Choose at least one day for your news brief, or turn the brief off.");
+  if (prefs.notifyDigest && !briefTopics.length) throw new Error("Choose at least one kind of news for your brief, or turn the brief off.");
+  const alertTopics = prefs.alertTopics == null ? null : NEWS_TOPICS.filter((t) => prefs.alertTopics!.includes(t));
+  if (alertTopics && !alertTopics.length) throw new Error("Choose at least one topic for high-priority alerts, or show me alerts on every topic.");
+  const values = {
+    notifyDigest: prefs.notifyDigest,
+    digestTime: prefs.digestTime ?? null,
+    // An off brief keeps its last days and topics, so turning it back on restores them.
+    briefWeekdays: briefWeekdays || me.briefWeekdays,
+    briefTopics: briefTopics.length ? briefTopics : me.briefTopics,
+    digestDays: briefWeekdays === MON_TO_FRI ? ("weekdays" as const) : ("daily" as const),
+    digestScope: briefTopics.includes("other") ? ("all" as const) : ("catholic" as const),
+    notifyAlerts: prefs.notifyAlerts,
+    alertTopics,
+    notifyAssignments: prefs.notifyAssignments,
+    // Only administrators handle access requests.
+    notifyAccessRequests: can(me.role, "manage_staff") ? prefs.notifyAccessRequests : false,
+  };
+  await db.update(users).set({ ...values, updatedAt: Date.now() }).where(eq(users.id, userId));
+  await audit("account.notifications_updated", "user", userId, userId, values, db);
 }
 
 /**

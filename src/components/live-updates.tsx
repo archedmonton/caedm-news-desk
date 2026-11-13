@@ -1,7 +1,6 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +23,8 @@ function ago(ts: number | null) {
  */
 export function LiveUpdates({ initialLatestId, initialLastRefreshAt }: { initialLatestId: number; initialLastRefreshAt: number | null }) {
   const router = useRouter();
+  // The Overview's own header says when news was last updated.
+  const onOverview = usePathname() === "/";
   const [since, setSince] = React.useState(initialLatestId);
   const [status, setStatus] = React.useState<LiveStatus | null>(null);
   const [, forceTick] = React.useReducer((n: number) => n + 1, 0);
@@ -67,9 +68,11 @@ export function LiveUpdates({ initialLatestId, initialLastRefreshAt }: { initial
     router.refresh();
   };
 
+  const showNewStories = !!status && status.newStories > 0;
+  if (onOverview && !showNewStories) return <div hidden data-testid="live-updates" />;
   return (
     <div className="mb-4 flex flex-wrap items-center justify-end gap-3" data-testid="live-updates">
-      {status && status.newStories > 0 ? (
+      {showNewStories ? (
         <button
           type="button"
           onClick={showNew}
@@ -83,10 +86,10 @@ export function LiveUpdates({ initialLatestId, initialLastRefreshAt }: { initial
           {status.newHighPriority ? ` · ${status.newHighPriority} high priority` : ""} · Show
         </button>
       ) : null}
-      <span className="inline-flex items-center gap-1.5 text-xs text-subtle" aria-live="polite" suppressHydrationWarning>
+      <span className="inline-flex items-center gap-1.5 text-xs text-subtle" aria-live="polite" suppressHydrationWarning hidden={onOverview}>
         {status?.refreshing ? (
           <>
-            <RefreshCw className="size-3.5 animate-spin" aria-hidden /> Checking sources…
+            <span className="size-1.5 rounded-full bg-cobalt-700" aria-hidden /> Checking sources now
           </>
         ) : (
           <>

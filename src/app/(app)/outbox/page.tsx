@@ -13,6 +13,7 @@ import { requireUser } from "@/lib/auth/session";
 import { first, getDb } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
 import { evaluateAlerts } from "@/lib/notify/alerts";
+import { topicsSummary } from "@/lib/notify/topics";
 import { briefScheduleLabel } from "@/lib/notify/brief-schedule";
 import { liveEmailStatus } from "@/lib/notify/transport";
 import { canViewNotification } from "@/lib/notify/visibility";
@@ -60,7 +61,7 @@ export default async function OutboxPage({ searchParams }: { searchParams: Promi
   const settings = await getSettings();
   const me = await first(
     getDb()
-      .select({ notifyDigest: users.notifyDigest, digestTime: users.digestTime, digestDays: users.digestDays, digestScope: users.digestScope })
+      .select({ notifyDigest: users.notifyDigest, digestTime: users.digestTime, briefWeekdays: users.briefWeekdays, briefTopics: users.briefTopics })
       .from(users)
       .where(eq(users.id, user.id)),
   );
@@ -86,7 +87,7 @@ export default async function OutboxPage({ searchParams }: { searchParams: Promi
             </h2>
             <p className="text-sm text-muted">
               {me?.notifyDigest
-                ? `Scheduled: ${briefScheduleLabel(me, settings.digestTime)}, ${me.digestScope === "catholic" ? "Catholic news only" : "all monitored news"}.`
+                ? `Scheduled: ${briefScheduleLabel(me, settings.digestTime)}, ${topicsSummary(me.briefTopics)}.`
                 : "No scheduled brief."}{" "}
               <Link href="/notifications#brief" className="text-cobalt-700 hover:underline">
                 {me?.notifyDigest ? "Change" : "Set one up"}
@@ -116,8 +117,9 @@ export default async function OutboxPage({ searchParams }: { searchParams: Promi
           />
           <div className="space-y-3 px-5 py-4 text-sm">
             <p className="text-muted">
-              {ev.enabled ? "Alerts enabled" : "Alerts disabled"} · {ev.inWindow ? "inside" : "outside"} alert hours · {ev.sentLastHour} in the last
-              hour, {ev.sentLastDay} in the last 24 h
+              {ev.enabled ? "Alerts enabled" : "Alerts disabled"} · {ev.inWindow ? "inside" : "outside"} alert hours · {ev.subscribers}{" "}
+              {ev.subscribers === 1 ? "person receives" : "people receive"} alerts. Each person gets only the stories they chose, within the
+              per-person limits.
             </p>
             {ev.blockedReason ? <p className="font-medium text-p1">Blocked: {ev.blockedReason}</p> : null}
             <div>

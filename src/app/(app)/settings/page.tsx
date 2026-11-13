@@ -5,7 +5,7 @@ import { setFeatureRequestStatusAction } from "@/actions/requests";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { HelpHint } from "@/components/help";
 import { PageHeader } from "@/components/page-header";
-import { Badge, Card, CardHeader, Checkbox, Field, Input, Select, Textarea } from "@/components/ui/primitives";
+import { Badge, Card, CardHeader, Checkbox, Field, Input, Select, Switch, Textarea } from "@/components/ui/primitives";
 import { productionAccess } from "@/lib/auth/access";
 import { can } from "@/lib/auth/permissions";
 import { FEATURE_REQUEST_STATUSES } from "@/lib/db/schema";
@@ -70,6 +70,75 @@ export default async function SettingsPage() {
           </div>
         </Card>
 
+        {admin ? (
+          <Card id="notification-policies" className="scroll-mt-6">
+            <CardHeader
+              title="Notification policies"
+              description="Rules for everyone's emails. Each person chooses what they receive in Notifications & alerts, within these limits; saving here never changes anyone's own choices."
+              help={<HelpHint topic="alert-rules" label="Notification policies" />}
+            />
+            <ActionForm action={saveSettingsAction} className="px-5 py-4">
+              <input type="hidden" name="section" value="notifications" />
+              <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
+                <fieldset className="space-y-4">
+                  <legend className="mb-3 text-sm font-semibold text-ink">News briefs</legend>
+                  <label className="flex items-center justify-between gap-4 text-sm">
+                    <span>
+                      <span className="block font-medium text-ink">Send news briefs</span>
+                      <span className="block text-xs text-muted">Turn off to pause everyone&apos;s brief.</span>
+                    </span>
+                    <Switch name="digestEnabled" defaultChecked={s.digestEnabled} />
+                  </label>
+                  <Field label="Standard brief time" htmlFor="digestTime-default" hint="Edmonton time, for people who keep the standard time.">
+                    <Input id="digestTime-default" name="digestTime" type="time" defaultValue={s.digestTime} required className="max-w-40" />
+                  </Field>
+                </fieldset>
+                <fieldset className="space-y-4">
+                  <legend className="mb-3 text-sm font-semibold text-ink">Priority alerts</legend>
+                  <label className="flex items-center justify-between gap-4 text-sm">
+                    <span>
+                      <span className="block font-medium text-ink">Send priority alerts</span>
+                      <span className="block text-xs text-muted">Turn off to pause everyone&apos;s alerts.</span>
+                    </span>
+                    <Switch name="alertsEnabled" defaultChecked={s.alertsEnabled} />
+                  </label>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Alert hours start" htmlFor="alertWindowStart">
+                      <Input id="alertWindowStart" name="alertWindowStart" type="time" defaultValue={s.alertWindowStart} required />
+                    </Field>
+                    <Field label="Alert hours end" htmlFor="alertWindowEnd">
+                      <Input id="alertWindowEnd" name="alertWindowEnd" type="time" defaultValue={s.alertWindowEnd} required />
+                    </Field>
+                  </div>
+                  <label className="flex items-center justify-between gap-4 text-sm">
+                    <span>
+                      <span className="block font-medium text-ink">Critical alerts at any time</span>
+                      <span className="block text-xs text-muted">P0 stories found outside alert hours are emailed straight away.</span>
+                    </span>
+                    <Switch name="alertP0BypassWindow" defaultChecked={s.alertP0BypassWindow} />
+                  </label>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Most alerts per person, per hour" htmlFor="alertMaxPerHour">
+                      <Input id="alertMaxPerHour" name="alertMaxPerHour" type="number" min={1} max={20} defaultValue={s.alertMaxPerHour} required />
+                    </Field>
+                    <Field label="Most alerts per person, per day" htmlFor="alertMaxPerDay">
+                      <Input id="alertMaxPerDay" name="alertMaxPerDay" type="number" min={1} max={100} defaultValue={s.alertMaxPerDay} required />
+                    </Field>
+                  </div>
+                  <p className="text-xs text-muted">
+                    Over a limit, the alert is held and logged in the Email outbox, and the stories appear in that person&apos;s next brief.
+                  </p>
+                </fieldset>
+              </div>
+              <div className="mt-5 border-t border-line pt-4">
+                <SubmitButton size="sm" pendingText="Saving…">
+                  Save notification policies
+                </SubmitButton>
+              </div>
+            </ActionForm>
+          </Card>
+        ) : null}
+
         <div className="grid gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader title="Monitoring" help={<HelpHint topic="refresh" label="How sources are refreshed" />} />
@@ -102,7 +171,7 @@ export default async function SettingsPage() {
                 <Link href="/notifications" className="font-medium text-cobalt-700 hover:underline">
                   Notifications &amp; alerts
                 </Link>
-                <span className="block text-xs text-muted">Your own brief and alerts{admin ? ", plus brief and alert rules for everyone" : ""}.</span>
+                <span className="block text-xs text-muted">Your own brief, alerts and other emails.</span>
               </li>
               {admin ? (
                 <li>

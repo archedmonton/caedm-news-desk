@@ -1,5 +1,6 @@
 import { AlertTriangle, BadgeCheck, CircleHelp, FlaskConical } from "lucide-react";
 import { Badge } from "@/components/ui/primitives";
+import { sourceHealth, type Health } from "@/lib/source-health";
 import { CATEGORY_LABELS, cn, PRIORITY_LABELS, STATUS_LABELS, VERIFICATION_LABELS } from "@/lib/utils";
 
 const PRIORITY_STYLES: Record<string, string> = {
@@ -64,36 +65,22 @@ export function SampleBadge() {
   );
 }
 
-const HEALTH_STYLES = {
+const HEALTH_STYLES: Record<Health, string> = {
   healthy: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  stale: "border-amber-200 bg-amber-50 text-amber-800",
   degraded: "border-amber-200 bg-amber-50 text-amber-800",
   failing: "border-p0/30 bg-p0-soft text-p0",
   pending: "border-cobalt-100 bg-cobalt-50 text-cobalt-700",
   disabled: "border-line bg-paper text-muted",
   unverified: "border-dashed border-line bg-paper text-subtle",
   manual: "border-line bg-paper text-muted",
-} as const;
+};
 
-export type Health = keyof typeof HEALTH_STYLES;
+export { sourceHealth, type Health };
 
-export function sourceHealth(s: {
-  enabled: boolean;
-  verified: boolean;
-  method: string;
-  consecutiveFailures: number;
-  lastSuccessAt: number | null;
-}): Health {
-  if (s.method === "manual") return "manual";
-  if (!s.verified) return "unverified";
-  if (!s.enabled) return "disabled";
-  if (s.consecutiveFailures >= 3) return "failing";
-  if (s.consecutiveFailures > 0) return "degraded";
-  if (!s.lastSuccessAt) return "pending";
-  return "healthy";
-}
-
-const HEALTH_LABEL: Record<Health, string> = {
+export const HEALTH_LABEL: Record<Health, string> = {
   healthy: "Healthy",
+  stale: "Stale",
   degraded: "Degraded",
   failing: "Failing",
   pending: "Awaiting first check",

@@ -47,6 +47,6 @@ describe("personal brief schedule", () => {
 
   it("describes the schedule in plain words", () => {
     expect(formatClock("07:30")).toMatch(/^7:30\sa\.?m\.?$/);
-    expect(briefScheduleLabel({ digestTime: null, digestDays: "weekdays" }, "08:00")).toMatch(/^Weekdays at 8:00\sa\.?m\.?$/);
+    expect(briefScheduleLabel({ digestTime: null, briefWeekdays: 62 }, "08:00")).toMatch(/^Weekdays at 8:00\sa\.?m\.?$/);
   });
 });

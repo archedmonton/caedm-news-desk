@@ -41,6 +41,21 @@ const schema = z.object({
   GRAPH_CLIENT_ID: z.string().optional(),
   GRAPH_CLIENT_SECRET: z.string().optional(),
   GRAPH_SENDER: z.string().optional(),
+  /** Profile photo upload on My account. Built and tested but off until it's wanted (docs/DEPLOYMENT.md). */
+  PROFILE_PHOTOS_ENABLED: bool,
+  /** Where profile pictures are kept: "database" (default, table user_avatars) or a private Supabase Storage bucket. */
+  AVATAR_STORAGE: z.enum(["database", "supabase"]).default("database"),
+  /** Supabase project URL, e.g. https://<project-ref>.supabase.co. Server-side only. */
+  SUPABASE_URL: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  /** Secret key (sb_secret_…) or legacy service_role key. Never give it a NEXT_PUBLIC_ name. */
+  SUPABASE_SECRET_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  SUPABASE_AVATAR_BUCKET: z.string().default("avatars"),
   /** Application developer: help & support contact, feature-request recipient, protected admin account. */
   DEVELOPER_NAME: z.string().default("Ruban Peppin"),
   DEVELOPER_EMAIL: z.string().email().default("ruban.peppin@caedm.ca"),
@@ -58,6 +73,7 @@ export function env(): Env {
 }
 
 export const isProduction = () => env().NODE_ENV === "production";
+export const profilePhotosEnabled = () => env().PROFILE_PHOTOS_ENABLED;
 
 /**
  * Base URL for links in emails, without a trailing slash. In production it must be the public address: a

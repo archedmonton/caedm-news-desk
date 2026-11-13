@@ -4,7 +4,7 @@ import { evaluateAlerts } from "../src/lib/notify/alerts";
 
 async function main() {
   const ev = await evaluateAlerts(getDb(), Date.now());
-  console.log(`Alerts enabled: ${ev.enabled} · within alert hours: ${ev.inWindow} · alerts last hour/day: ${ev.sentLastHour}/${ev.sentLastDay}`);
+  console.log(`Alerts enabled: ${ev.enabled} · within alert hours: ${ev.inWindow} · people receiving alerts: ${ev.subscribers}`);
   if (ev.blockedReason) console.log(`Blocked: ${ev.blockedReason}`);
   console.log(`Would alert now (${ev.eligible.length}):`);
   for (const s of ev.eligible) console.log(`  [${s.priority}]${s.sensitive ? " [REVIEW]" : ""} ${s.title} — ${s.publisher}`);

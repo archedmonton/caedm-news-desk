@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { DB } from "../db/client";
 import { users } from "../db/schema";
 
@@ -19,16 +19,6 @@ export function joinRecipients(...lists: (string | string[] | null | undefined)[
 }
 
 const active = eq(users.status, "active");
-
-/** Alerts go only to people who turned them on. "p0" users only get alerts that contain a P0 story. */
-export async function alertRecipients(db: DB, containsP0: boolean) {
-  const prefs = containsP0 ? (["all", "p0"] as const) : (["all"] as const);
-  const personal = await db
-    .select({ email: users.email })
-    .from(users)
-    .where(and(active, inArray(users.notifyAlerts, [...prefs])));
-  return joinRecipients(personal.map((p) => p.email));
-}
 
 export async function accessRequestRecipients(db: DB) {
   const admins = await db

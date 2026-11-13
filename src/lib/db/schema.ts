@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, index, integer, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
 
 // All timestamps are UTC epoch milliseconds.
 const now = sql`(floor(extract(epoch from clock_timestamp()) * 1000))::bigint`;
@@ -49,17 +49,29 @@ export const users = pgTable("users", {
   notifyDigest: boolean("notify_digest").notNull().default(false),
   /** Personal brief time, "HH:MM" Edmonton; null follows the default brief time in settings. */
   digestTime: text("digest_time"),
+  /** Superseded by briefWeekdays and briefTopics (migration 0005); still written so older code reads the same choice. */
   digestDays: text("digest_days", { enum: ["daily", "weekdays"] })
     .notNull()
     .default("daily"),
   digestScope: text("digest_scope", { enum: ["catholic", "all"] })
     .notNull()
     .default("catholic"),
+  /** Brief delivery days: bit n set = send on weekday n (0 = Sunday), Edmonton time. 127 = every day. */
+  briefWeekdays: integer("brief_weekdays").notNull().default(127),
+  /** NewsTopic values, plus "all" for every monitored source (src/lib/notify/topics.ts). */
+  briefTopics: text("brief_topics")
+    .array()
+    .notNull()
+    .default(sql`'{local,partners,canada,vatican,world}'::text[]`),
   notifyAlerts: text("notify_alerts", { enum: ["all", "p0", "none"] })
     .notNull()
     .default("none"),
+  /** Limits P1 alerts to these topics; null = every topic. P0 alerts are never filtered. */
+  alertTopics: text("alert_topics").array(),
   notifyAssignments: boolean("notify_assignments").notNull().default(true),
   notifyAccessRequests: boolean("notify_access_requests").notNull().default(true),
+  /** Changes with every new profile picture, so its URL can be cached; null = initials. */
+  avatarVersion: text("avatar_version"),
   failedLogins: integer("failed_logins").notNull().default(0),
   lockedUntil: ts("locked_until"),
   lastLoginAt: ts("last_login_at"),
@@ -116,6 +128,26 @@ export const passwordResets = pgTable(
   },
   (t) => [index("password_resets_user_idx").on(t.userId, t.createdAt)],
 );
+
+const bytea = customType<{ data: Buffer; driverData: Uint8Array }>({
+  dataType: () => "bytea",
+  fromDriver: (v) => Buffer.from(v),
+});
+
+/**
+ * Profile pictures for the "database" avatar store: one re-encoded 256 px WebP (a few KB) per person, kept out of
+ * `users` so ordinary queries never load it.
+ */
+export const userAvatars = pgTable("user_avatars", {
+  userId: integer("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  version: text("version").notNull(),
+  contentType: text("content_type").notNull(),
+  data: bytea("data").notNull(),
+  bytes: integer("bytes").notNull(),
+  updatedAt: ts("updated_at").notNull(),
+});
 
 export const sources = pgTable("sources", {
   id: integer("id").primaryKey().generatedByDefaultAsIdentity(),

@@ -74,9 +74,15 @@ display and scheduling.
 
 - `users`: email (unique), name, role (`admin` | `manager` | `member`), status (`invited` | `active` |
   `disabled`), password hash, lockout counters, `is_developer`, and personal notification preferences
-  (`notify_digest`, `notify_alerts` = all/p0/none, `notify_assignments`, `notify_access_requests`), and the
-  personal brief schedule (`digest_time` HH:MM or null for the team time, `digest_days` = daily/weekdays,
-  `digest_scope` = catholic/all).
+  (`notify_digest`, `notify_alerts` = all/p0/none, `alert_topics` (text[], null = every topic; limits P1 only),
+  `notify_assignments`, `notify_access_requests`), the personal brief schedule (`digest_time` HH:MM or null for the
+  standard time, `brief_weekdays` bitmask with bit 0 = Sunday, `brief_topics` text[]), and `avatar_version` (null =
+  initials). `digest_days` and `digest_scope` are superseded since migration 0005 but still written, so a rollback
+  reads the same choice.
+- `user_avatars` (unused while `PROFILE_PHOTOS_ENABLED` is off, the default): one re-encoded 256 px WebP per person (user id, version, bytes), for the database avatar store.
+  Deleted with the user. With `AVATAR_STORAGE=supabase`, pictures go to a private Storage bucket instead
+  (`users/<id>.webp`, via `src/lib/supabase-storage.ts`, server-side secret key), and rows here are only read as a
+  fallback for pictures saved before the switch.
 - `access_requests`: public "request access" submissions (name, work email, department, requested role,
   reason, status, reviewer, granted role).
 - `feature_requests`: staff requests emailed to the developer (title, details, type, importance, status).
@@ -198,24 +204,30 @@ overwrites them.
 - **Personal briefs** (`runPersonalBriefs` in `digest.ts`).
   - For each active user with `notify_digest`, each refresh checks their own time and days. It claims
     `brief:<user>:<date>` the same way, with the same 4 h catch-up window.
-  - The window starts at that person's previous brief (lookback 24 h, max 72 h). Personal briefs ignore team
-    dedupe, so they never take stories away from the team brief.
-  - Scope `catholic` keeps sources of type archdiocese, catholic_partner, catholic_national and vatican.
+  - The window starts at that person's previous brief (at least 24 h, at most 7 days, for people who choose
+    few days). Personal briefs ignore team dedupe, so they never take stories away from the team brief.
+  - Days: the brief is skipped unless `brief_weekdays` includes today's Edmonton weekday.
+  - Topics (`src/lib/notify/topics.ts`): each story gets topics from its category, geography and source type:
+    `local`, `partners`, `canada`, `vatican`, `world`, or `other` for non-Catholic sources. A brief keeps stories
+    sharing at least one topic with `brief_topics`. The same mapping drives the Overview's Latest news tabs.
   - Follow-ups are limited to the person's own assignments.
   - A day with nothing new is stored as `skipped` and not emailed.
   - **Send me a brief now** (`sendBriefNow`) uses `brief-now:<user>:<minute>`, which allows one per minute and
     doesn't move the scheduled window.
 - **Alerts** (`alerts.ts`).
   - Eligible stories meet all of these:
-    - P0 or P1, at or above the configured minimum.
+    - P0 or P1.
     - Not alert-suppressed.
     - Detected within 6 h and published within 72 h.
     - Never alerted before.
   - Alert hours (default 07:00–21:00) apply; P0 may bypass them (setting). Outside the window, eligible P1
     items wait for the window or the digest.
-  - Flood control: everything eligible on one tick is batched into **one** email, with a cap of N alert
-    emails per rolling hour and per day. Items over the cap fall through to the digest and are logged as
-    `skipped`.
+  - Per person: each subscriber gets **one** email per tick with only their share: every P0, plus P1 if they chose
+    `all` and the story matches their `alert_topics` (if set). Dedupe key `alert:<user>:<story ids>`.
+  - Flood control is per person: at most N alert emails per rolling hour and per day (older multi-recipient rows
+    count for each address). Over the cap, the person gets a `skipped` row and the stories appear in their next
+    brief.
+  - Stories nobody chose are linked to one `skipped` row with an empty recipient, so they aren't reconsidered.
   - Sensitive items go out as **"INTERNAL REVIEW — UNVERIFIED"**, with wording that does not assert the
     claim.
 - **Delivery** (`deliver.ts`).
@@ -289,9 +301,13 @@ the browser waits:
 **Emails go to individuals (2026-10-30).** There is no shared team mailbox: the `digestRecipient` and
 `alertRecipient` settings and the scheduled team brief (`runScheduledDigest`) were removed. Each person's brief and
 alerts go to their own sign-in email, chosen on `/notifications`. Alerts with nobody opted in are stored as
-`skipped` with an empty recipient, so the stories aren't alerted later. Admin-only "rules for everyone" (briefs
-on/off, default time, lookback, alert hours and limits) are on the same page; staff and access requests are on
-`/team`.
+`skipped` with an empty recipient, so the stories aren't alerted later. Staff and access requests are on `/team`.
+
+**Personal preferences and policies (2026-11-10, migration 0005).** `/notifications` holds only the signed-in
+person's own choices. Organization-wide rules moved to **Settings → Notification policies** (admin): briefs and
+alerts on/off, standard brief time, alert hours, critical-at-any-time, and per-person hourly and daily alert limits.
+Two settings were removed because personal choices replaced them: the brief lookback (now automatic) and the minimum
+alert priority (each person picks P0+P1 or P0). Stored values for them are ignored.
 
 The Viewer role was retired on 2026-10-30 (migration `0002`, data-only: viewers became members).
 

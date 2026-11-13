@@ -68,8 +68,8 @@ export async function saveSettingsAction(_p: ActionState, fd: FormData): Promise
     const section = String(fd.get("section"));
     const raw: Record<string, unknown> = { ...current };
     for (const [k, v] of fd.entries()) if (!k.startsWith("$") && k !== "section") raw[k] = v;
-    if (section === "digest") raw.digestEnabled = bool(fd.get("digestEnabled"));
-    if (section === "alerts") {
+    if (section === "notifications") {
+      raw.digestEnabled = bool(fd.get("digestEnabled"));
       raw.alertsEnabled = bool(fd.get("alertsEnabled"));
       raw.alertP0BypassWindow = bool(fd.get("alertP0BypassWindow"));
     }

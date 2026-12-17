@@ -210,6 +210,25 @@ accounts.
 - **Password:** changing it signs you out on your other devices and sends you a security email.
 - **Notifications:** a summary of your email choices, with a link to change them.
 
+### About
+
+The version of News Desk you're using, and what changed in each release, newest first. The version also appears
+beside **About** in the menu. Mention it if you report a problem.
+
+### Developer tools (developers only)
+
+Only the developer, and anyone they give developer access to, sees this page.
+
+- **View as another role:** see and use News Desk exactly as a Manager or Member would. A banner at the top of
+  every page takes you back.
+- **Announcements:** email an update to staff.
+  - Start from a template, such as *Welcome testers* or *What's new*.
+  - Preview it, send a test to yourself, then send it to everyone signed up, everyone invited, or the people you
+    choose.
+  - Each person gets their own copy, greeted by name, from notifications@caedm.ca. Replies come to you.
+- **Developer access:** give a successor developer access, or remove it. It needs your password, and the person is
+  emailed a security notice.
+
 ### Forgotten your password
 
 1. On the sign-in page, choose **Forgot your password?** and enter your work email.
@@ -235,13 +254,33 @@ Only administrators can change them.
 
 ## Who can do what
 
-| Role | Can |
-|---|---|
-| **Member** | Read and review news, manage follow-ups and notes, submit links; manage their own account |
-| **Manager** | Everything a member can, plus change priorities, run brief and alert tools, check sources on demand |
-| **Administrator** | Everything, including staff, sources and settings |
+There are three roles. Each includes everything the role below it can do.
 
-Everyone can set up their own personal brief and use **Send me a brief now**.
+| What they can do | Member | Manager | Administrator |
+|---|:-:|:-:|:-:|
+| Read and review the news, mark stories reviewed | ✓ | ✓ | ✓ |
+| Assign follow-ups and add notes | ✓ | ✓ | ✓ |
+| Submit links for monitoring | ✓ | ✓ | ✓ |
+| Manage their own name, password and notification emails | ✓ | ✓ | ✓ |
+| Set up a personal brief and use **Send me a brief now** | ✓ | ✓ | ✓ |
+| Send a feature request to the developer | ✓ | ✓ | ✓ |
+| Change a story's priority (P0–P3) | | ✓ | ✓ |
+| Check sources on demand | | ✓ | ✓ |
+| Use the Email outbox tools: alert dry run, test emails, **Retry now** | | ✓ | ✓ |
+| Add, edit and turn sources on or off | | | ✓ |
+| Invite staff, change roles, approve access requests, send reset links, disable or delete accounts | | | ✓ |
+| Change Settings: priority rules, standard brief time, alert hours and limits | | | ✓ |
+| See system health | | | ✓ |
+
+- Only administrators can add people. Invitations go to `@caedm.ca` work emails only.
+- Administrators can't change their own role or delete their own account, so nobody locks themselves out by
+  mistake.
+- The developer's account is protected: it always stays an administrator and can't be disabled or deleted.
+- Each person chooses which emails they receive under **Notifications & alerts**. Administrators set the team-wide
+  limits in **Settings**.
+- These limits are enforced by the server, not only hidden in the menus, and every change is recorded in the audit
+  log.
+- **My account** shows each person their own role and what it lets them do.
 
 ## Getting help in the app
 

@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, lte, sql } from "drizzle-orm";
+import { and, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { first, getDb, type DB } from "../db/client";
 import { notifications } from "../db/schema";
 import { getLiveTransport, isUncertainDelivery } from "./transport";
@@ -39,7 +39,8 @@ export async function deliverNotification(id: number, db: DB = getDb(), now = Da
     const started = Date.now();
     try {
       const replyTo = typeof n.meta?.replyTo === "string" ? n.meta.replyTo : undefined;
-      await transport.send({ to: n.recipient, subject: n.subject, html: n.html, text: n.text, replyTo });
+      const from = typeof n.meta?.from === "string" ? n.meta.from : undefined;
+      await transport.send({ to: n.recipient, subject: n.subject, html: n.html, text: n.text, replyTo, from });
       await db
         .update(notifications)
         .set({
@@ -92,6 +93,23 @@ export async function retryDeliveries(db: DB = getDb(), now = Date.now()) {
   const ids = [...new Set([...due, ...stranded].map((r) => r.id))];
   for (const id of ids) await deliverNotification(id, db, now);
   return ids.length;
+}
+
+/** Whether any email is waiting for retryDeliveries: a failed one whose retry is due, or one nobody picked up. */
+export async function hasWaitingEmails(db: DB = getDb(), now = Date.now()) {
+  const row = await first(
+    db
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(
+        or(
+          and(eq(notifications.status, "pending"), lt(notifications.createdAt, now - 60_000)),
+          and(eq(notifications.status, "failed"), lt(notifications.attempts, MAX_ATTEMPTS), lte(notifications.nextAttemptAt, now)),
+        ),
+      )
+      .limit(1),
+  );
+  return !!row;
 }
 
 /**

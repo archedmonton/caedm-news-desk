@@ -46,6 +46,7 @@ const KINDS = [
   { key: "feature_request", label: "Feature requests" },
   { key: "access_request", label: "Access requests" },
   { key: "security", label: "Security" },
+  { key: "announcement", label: "Announcements" },
 ];
 
 // "digest" rows are team briefs from before every email went to individual staff.

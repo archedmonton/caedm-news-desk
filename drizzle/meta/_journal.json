@@ -43,6 +43,13 @@
       "when": 1794328090435,
       "tag": "0005_profile_and_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794604494003,
+      "tag": "0006_announcements",
+      "breakpoints": true
     }
   ]
 }

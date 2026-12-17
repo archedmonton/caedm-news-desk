@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BookOpen, ClipboardList, Inbox, LayoutDashboard, LogOut, Menu, Newspaper, Radio, Settings, UserCog, Users, X } from "lucide-react";
+import { Bell, BookOpen, ClipboardList, Eye, Inbox, Info, LayoutDashboard, LogOut, Menu, Newspaper, Radio, Settings, UserCog, Users, Wrench, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -35,6 +35,10 @@ export function AppShell({
   roleLabel,
   canManageStaff,
   developer,
+  developerTools,
+  viewingAs,
+  endViewAsAction,
+  version,
   latestStoryId,
   lastRefreshAt,
   counts,
@@ -45,6 +49,12 @@ export function AppShell({
   roleLabel: string;
   canManageStaff: boolean;
   developer: { name: string; email: string };
+  /** The signed-in account is a developer and isn't viewing as another role. */
+  developerTools: boolean;
+  /** The role a developer is previewing, e.g. "Manager". */
+  viewingAs: string | null;
+  endViewAsAction: (fd: FormData) => Promise<void>;
+  version: string;
   latestStoryId: number;
   lastRefreshAt: number | null;
   counts: { followUps: number; outboxFailed: number; accessRequests: number };
@@ -100,7 +110,24 @@ export function AppShell({
         </Link>
         <HelpTrigger variant="sidebar" label="Help & support" />
         <HelpTrigger variant="sidebar" view="feature" />
+        <Link href="/about" aria-current={isActive(pathname, "/about") ? "page" : undefined} className={linkClass(isActive(pathname, "/about"))}>
+          <Info className="size-4" aria-hidden />
+          <span className="flex-1">About</span>
+          <span className="font-mono text-[11px] text-subtle">v{version}</span>
+        </Link>
       </div>
+      {developerTools ? (
+        <div className="mt-4 border-t border-line pt-4">
+          <Link
+            href="/developer"
+            aria-current={isActive(pathname, "/developer") ? "page" : undefined}
+            className={linkClass(isActive(pathname, "/developer"))}
+          >
+            <Wrench className="size-4" aria-hidden />
+            <span className="flex-1">Developer tools</span>
+          </Link>
+        </div>
+      ) : null}
     </nav>
   );
 
@@ -147,7 +174,7 @@ export function AppShell({
           Skip to content
         </a>
         {/* Desktop sidebar */}
-        <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-6 border-r border-line bg-surface px-4 pb-6 pt-7 lg:flex">
+        <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-6 overflow-y-auto border-r border-line bg-surface px-4 pb-6 pt-7 lg:flex">
           <div aria-hidden className="brand-stripe absolute inset-x-0 top-0 h-1" />
           <div>
             {brand(false)}
@@ -180,6 +207,19 @@ export function AppShell({
           <div id="mobile-nav" className="fixed inset-x-0 top-[61px] z-20 flex flex-col gap-6 border-b border-line bg-surface px-4 pb-6 pt-2 shadow-lg lg:hidden">
             {nav}
             {userBox}
+          </div>
+        ) : null}
+        {viewingAs ? (
+          <div role="status" data-testid="view-as-banner" className="sticky top-0 z-30 border-b border-gold-300 bg-gold-100 px-4 py-2 text-sm text-gold-800 lg:px-8">
+            <form action={endViewAsAction} className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1">
+              <Eye className="size-4 shrink-0" aria-hidden />
+              <span className="flex-1">
+                You&apos;re viewing News Desk as a <strong>{viewingAs}</strong>. Pages and actions work exactly as they would for them.
+              </span>
+              <button type="submit" className="rounded-md border border-gold-800/30 bg-white px-2.5 py-1 text-xs font-medium text-gold-800 hover:bg-paper">
+                Return to my view
+              </button>
+            </form>
           </div>
         ) : null}
         <main id="main" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">

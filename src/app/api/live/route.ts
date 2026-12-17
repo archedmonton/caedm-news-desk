@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { first, getDb } from "@/lib/db/client";
 import { stories } from "@/lib/db/schema";
+import { hasWaitingEmails } from "@/lib/notify/deliver";
 import { getTickState, hasDueSources, runTick } from "@/lib/tick";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,8 @@ const MIN_REFRESH_GAP_MS = 2 * 60_000;
 
 /**
  * Polled by signed-in browsers (about once a minute while the tab is visible). Reports stories added since
- * the id the browser last saw, and, when sources are due, starts a background refresh after responding.
+ * the id the browser last saw, and, when sources are due or emails are waiting to be sent, starts a background
+ * refresh after responding.
  */
 export async function GET(req: Request) {
   const user = await getCurrentUser();
@@ -35,7 +37,7 @@ export async function GET(req: Request) {
       )
     : undefined;
   const tick = await getTickState(db);
-  const due = await hasDueSources(db, now);
+  const due = (await hasDueSources(db, now)) || (await hasWaitingEmails(db, now));
   const refreshing = due && (!tick || now - tick.lastTickAt > MIN_REFRESH_GAP_MS);
   if (refreshing) {
     after(async () => {

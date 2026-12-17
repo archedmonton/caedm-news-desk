@@ -800,6 +800,64 @@ export const HELP_CONTEXTS: Record<string, { heading: string; sections: Section[
     heading: "User guide",
     sections: [ABOUT, TOPICS["personal-brief"], PRIORITIES],
   },
+  "/about": {
+    heading: "About",
+    sections: [
+      {
+        title: "Versions",
+        body: (
+          <p>
+            The version number goes up with every release. <strong>Release history</strong> lists what changed in each one, newest first. If
+            you report a problem, mention the version you&apos;re using.
+          </p>
+        ),
+      },
+    ],
+  },
+  "/developer": {
+    heading: "Developer tools",
+    sections: [
+      {
+        title: "View as another role",
+        body: (
+          <List>
+            <li>Shows News Desk exactly as a Manager or Member sees it, with the same pages and permissions.</li>
+            <li>Your account doesn&apos;t change. Anything you do is recorded as you. Use the banner at the top to return.</li>
+          </List>
+        ),
+      },
+      {
+        title: "Developer access",
+        body: (
+          <List>
+            <li>Developers are administrators with these tools, and other administrators can&apos;t change their accounts.</li>
+            <li>Giving access needs your password and emails the person a security notice. Nobody can remove their own access.</li>
+            <li>The primary developer is set by DEVELOPER_EMAIL in Vercel; change it there to hand over.</li>
+          </List>
+        ),
+      },
+    ],
+  },
+  "/developer/announcements": {
+    heading: "Announcements",
+    sections: [
+      {
+        title: "Writing and sending",
+        body: (
+          <List>
+            <li>Start from a template or a past announcement, then edit everything. Each person is greeted by their first name.</li>
+            <li>
+              <strong>Preview</strong> shows the email as staff will see it. <strong>Send a test to me</strong> emails only you.
+            </li>
+            <li>
+              <strong>Send</strong> asks you to confirm the number of people, then emails each one separately. Replies come to you.
+            </li>
+            <li>Delivery appears under Email outbox → Announcements. Emails that fail are retried automatically.</li>
+          </List>
+        ),
+      },
+    ],
+  },
 };
 
 const matches = (key: string, pathname: string) => {

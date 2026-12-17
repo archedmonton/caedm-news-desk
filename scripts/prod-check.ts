@@ -63,6 +63,7 @@ async function main() {
     );
   }
 
+  console.log(`· Announcements are sent from ${e.ANNOUNCEMENT_FROM}${e.EMAIL_TRANSPORT === "graph" ? " (ignored with Graph: mail comes from GRAPH_SENDER)" : ""}`);
   if (!e.PROFILE_PHOTOS_ENABLED) {
     console.log("· Profile photos: switched off (PROFILE_PHOTOS_ENABLED is not \"true\")");
   } else if (e.AVATAR_STORAGE === "supabase") {

@@ -16,7 +16,7 @@ Read `docs/ARCHITECTURE.md` first, and keep `docs/PROGRESS.md` current.
 ## Commands
 
 - `npm run check`: typecheck, lint and Vitest. Run it before finishing any change.
-- `npm run test:e2e`: Playwright, using an isolated `data/e2e.db` on port 3210 (port 3100 is used by
+- `npm run test:e2e`: Playwright, using an isolated `data/e2e-pglite` database on port 3210 (port 3100 is used by
   another local project).
 - `npm run build`: production build.
 - `npm run db:generate`: run after editing `src/lib/db/schema.ts`. Review the SQL; never let it rebuild
@@ -71,3 +71,7 @@ Read `docs/ARCHITECTURE.md` first, and keep `docs/PROGRESS.md` current.
 - Forms that need inline results use `ActionForm`, and its actions return `ActionState`. Simple buttons use
   plain `<form action>`.
 - Keep comment density low; explain *why*, not *what*.
+- Every release raises `version` in `package.json` and adds an entry at the top of `src/lib/releases.ts`, which is
+  shown on the About page. A unit test fails if they disagree. Write the highlights for staff.
+- Developer-only features check `requireDeveloper()` (the `is_developer` flag), never a role. A developer viewing as
+  another role gets that role for every `can()` check.

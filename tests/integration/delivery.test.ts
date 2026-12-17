@@ -84,6 +84,14 @@ describe("SMTP outcome classification (real nodemailer, local fake server)", () 
     expect(server.received).toHaveLength(1);
   });
 
+  it("sends from the message's own sender when it has one (announcements), otherwise the default", async () => {
+    server = await fakeSmtp("ok");
+    await smtp(server.port).send({ ...MSG, from: "CAEDM News Desk <notifications@caedm.ca>" });
+    await smtp(server.port).send(MSG);
+    expect(server.received[0]).toMatch(/^From: CAEDM News Desk <notifications@caedm\.ca>$/m);
+    expect(server.received[1]).toMatch(/^From: News Desk <noreply@caedm\.test>$/m);
+  });
+
   it("reports 'unconfirmed', not 'failed', when the server took the message but never replied", async () => {
     server = await fakeSmtp("hold-after-data");
     const started = Date.now();

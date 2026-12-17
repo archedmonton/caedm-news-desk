@@ -219,7 +219,8 @@ describe("server actions", () => {
         bodies.set(part.match(/^(\w+)/)![1], part.slice(0, part.search(/^}/m)));
       }
     }
-    const checks = (name: string) => /requireUser\(/.test(bodies.get(name) ?? "");
+    // requireDeveloper calls requireUser, then checks the account's developer flag.
+    const checks = (name: string) => /require(User|Developer)\(/.test(bodies.get(name) ?? "");
     for (const [name, body] of bodies) {
       if (PUBLIC.has(name)) continue;
       // A thin wrapper may delegate to another action that checks.

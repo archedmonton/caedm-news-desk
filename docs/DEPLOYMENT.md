@@ -226,6 +226,35 @@ upload again.
 Server actions accept request bodies up to 3 MB (`next.config.ts`). Uploads are cropped and shrunk in the browser
 first, so a real one is far smaller.
 
+## Developer tools, announcements and versions (since migration 0006, version 1.1.0)
+
+Migration `0006_announcements` is additive: one new table, `announcements`. It runs on the next deploy.
+
+- **Developer tools** (`/developer`) appear only for accounts with `is_developer`. Every action checks that flag on the
+  server and is written to the audit log.
+- **Announcements** are emailed from `ANNOUNCEMENT_FROM`, default `CAEDM News Desk <notifications@caedm.ca>`, with
+  Reply-To set to the developer who sent them.
+  - Over SMTP, the account in `SMTP_USER` must be allowed to send as that address. If `EMAIL_FROM` is already
+    `notifications@caedm.ca`, nothing changes.
+  - With Microsoft Graph, mail always comes from `GRAPH_SENDER`.
+  - Use **Send a test to me** first: a refused sender shows up there as a failed email with the server's reason.
+  - Copies that don't fit in the 35 s after the click stay pending and go out with the next background refresh.
+    That runs within minutes while anyone is signed in.
+- **Developer access** for a successor:
+  1. Give it under Developer tools. It needs your password, and the person is emailed a security notice.
+  2. To make them the *primary* developer (Help & support contact, feature-request recipient, restored on every
+     deploy), change `DEVELOPER_NAME` and `DEVELOPER_EMAIL` in Vercel and redeploy.
+  3. Then they can remove the previous developer's access.
+- **View as another role** sets an httpOnly cookie that only ever lowers the developer's role for their own requests.
+  It is ignored for anyone without `is_developer`, and cleared on sign-out.
+- **Versions.** The About page shows the version from `src/lib/releases.ts`, and the build's commit when Vercel
+  provides `VERCEL_GIT_COMMIT_SHA`. For every release:
+  1. raise `version` in `package.json`;
+  2. add an entry at the top of `src/lib/releases.ts`;
+  3. note it in `docs/PROGRESS.md`.
+
+  `npm run check` fails if the two versions disagree.
+
 ## Production readiness checklist
 
 - [ ] Vercel non-profit/in-house use confirmed in writing by Vercel

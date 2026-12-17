@@ -12,6 +12,8 @@ export const E2E_TOKENS = { expired: "e2e-expired-invitation-token-0001", used: 
 export const E2E_RESET_USER = { email: "reset.person@caedm.ca", password: "e2e original password" };
 /** For the profile tests, so renaming it can't affect the development sign-in accounts. */
 export const E2E_PROFILE_USER = { email: "profile.person@caedm.ca", password: "e2e profile password" };
+/** Receives announcements and developer access in tests/e2e/developer.spec.ts. */
+export const E2E_SUCCESSOR = { email: "successor.person@caedm.ca", name: "Riley Successor" };
 
 async function main() {
   if (!(process.env.PGLITE_DIR ?? "").includes("e2e")) throw new Error("Refusing to seed fixtures outside the e2e database.");
@@ -29,6 +31,7 @@ async function main() {
       passwordHash: await hashPassword(E2E_PROFILE_USER.password),
       lastLoginAt: now - 86400_000,
     },
+    { email: E2E_SUCCESSOR.email, name: E2E_SUCCESSOR.name, role: "member", status: "active", lastLoginAt: now - 3600_000 },
   ]);
   await db.insert(invitations).values([
     { email: "expired.invite@caedm.ca", role: "member", tokenHash: sha256(E2E_TOKENS.expired), expiresAt: now - 3600_000, createdAt: now - 80 * 3600_000 },

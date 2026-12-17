@@ -9,9 +9,11 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 /** `notificationId`: an email the action queued; the form then shows its live delivery status. */
-export type ActionState = { ok?: boolean; message?: string; error?: string; notificationId?: number } | null;
+/** `preview`: rendered email HTML, for actions that show a preview instead of a message. */
+export type ActionState = { ok?: boolean; message?: string; error?: string; notificationId?: number; preview?: string } | null;
 
 const PendingContext = React.createContext(false);
+export const PendingProvider = PendingContext.Provider;
 
 export function SubmitButton({
   children,
@@ -140,7 +142,7 @@ type Action = (prev: ActionState, fd: FormData) => Promise<ActionState>;
  * Each submission carries an `opId`. It is kept when the outcome is unknown (network failure, timeout), so a
  * retry is recognised server-side as the same operation; it changes once the server has answered.
  */
-function useActionSubmit(action: Action, opts: { resetOnSuccess?: boolean; onResult?: (r: ActionState) => void } = {}) {
+export function useActionSubmit(action: Action, opts: { resetOnSuccess?: boolean; onResult?: (r: ActionState) => void } = {}) {
   const [state, setState] = React.useState<ActionState>(null);
   const [pending, startTransition] = React.useTransition();
   const [slow, setSlow] = React.useState(false);

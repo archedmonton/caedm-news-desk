@@ -287,7 +287,18 @@ export const followUpNotes = pgTable(
   (t) => [index("follow_up_notes_fu_idx").on(t.followUpId)],
 );
 
-export const NOTIFICATION_KINDS = ["digest", "brief", "alert", "invite", "test", "assignment", "access_request", "feature_request", "security"] as const;
+export const NOTIFICATION_KINDS = [
+  "digest",
+  "brief",
+  "alert",
+  "invite",
+  "test",
+  "assignment",
+  "access_request",
+  "feature_request",
+  "security",
+  "announcement",
+] as const;
 
 /**
  * `sending`: claimed by one worker, in flight. `unknown`: the mail server may have accepted the message but never
@@ -419,6 +430,30 @@ export const featureRequests = pgTable(
     createdAt: ts("created_at").notNull().default(now),
   },
   (t) => [index("feature_requests_created_idx").on(t.createdAt)],
+);
+
+export const ANNOUNCEMENT_AUDIENCES = ["active", "invited", "everyone", "selected"] as const;
+export type AnnouncementAudience = (typeof ANNOUNCEMENT_AUDIENCES)[number];
+
+/** Announcement emails a developer sent to staff. Each recipient's copy is a row in `notifications`. */
+export const announcements = pgTable(
+  "announcements",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    /** The click that sent it, so a repeated submission is answered with this row instead of sending again. */
+    opId: text("op_id").unique(),
+    subject: text("subject").notNull(),
+    heading: text("heading").notNull(),
+    body: text("body").notNull(),
+    buttonLabel: text("button_label"),
+    buttonUrl: text("button_url"),
+    signOff: text("sign_off").notNull(),
+    audience: text("audience", { enum: ANNOUNCEMENT_AUDIENCES }).notNull(),
+    recipientCount: integer("recipient_count").notNull(),
+    sentBy: integer("sent_by").references(() => users.id, { onDelete: "set null" }),
+    sentAt: ts("sent_at").notNull().default(now),
+  },
+  (t) => [index("announcements_sent_idx").on(t.sentAt)],
 );
 
 export type User = typeof users.$inferSelect;

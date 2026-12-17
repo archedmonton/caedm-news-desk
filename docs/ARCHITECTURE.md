@@ -346,6 +346,32 @@ The Viewer role was retired on 2026-10-30 (migration `0002`, data-only: viewers 
   - Capped at 10 per user per day.
   - Administrators track their status in Settings.
 
+**Developer tools (2026-11-13, version 1.1.0, migration 0006).** `/developer`, for accounts with `is_developer`
+(`requireDeveloper` / `requireDeveloperPage` in `src/lib/auth/session.ts`). These check the flag, not the role,
+so they keep working while viewing as another role.
+
+- **View as another role.** The `newsdesk_view_as` cookie holds a role.
+  - `getCurrentUser` applies it only to developers, and only if it is no higher than their own role
+    (`viewAsRole`).
+  - `SessionUser.role` is then that role everywhere: menus, pages and every `can()` check in server actions.
+    `viewingAs` drives the banner.
+  - Nothing is stored. Sign-out clears the cookie.
+- **Developer access** (`src/lib/developer.ts`).
+  - `grantDeveloper` needs the actor's password. It makes the person an admin developer and sends a `security`
+    email.
+  - `revokeDeveloper` refuses yourself and the primary developer (`DEVELOPER_EMAIL`, re-seeded on every deploy).
+- **Announcements** (`src/lib/announcements.ts`, template `src/lib/notify/templates/announcement.ts`).
+  - One `announcements` row per send, unique `op_id`, so a repeated click returns the first result.
+  - One `notifications` row per recipient (`kind = announcement`, dedupe `announcement:<id>:<user>`).
+  - `meta.from` is `ANNOUNCEMENT_FROM` and `meta.replyTo` is the sender's email.
+  - `dispatchNotifications` sends them one by one after the response, within a 35 s budget. The rest stay
+    `pending` for `retryDeliveries`.
+  - `/api/live` now starts a refresh when emails are waiting (`hasWaitingEmails`), not only when sources are due.
+  - The body is plain text with a small formatting syntax (paragraphs, `##`, `-`, `1.`, `**bold**`, `[text](https://…)`,
+    `{P0}`). It is escaped, then formatted, and only http(s) links are emitted.
+- **Versions.** `src/lib/releases.ts` is the release history shown on `/about`. `tests/unit/releases.test.ts`
+  requires its newest version to equal `package.json`.
+
 ## 10. Sources managed by administrators
 
 - **Adding a source:**

@@ -1,7 +1,8 @@
 import nodemailer from "nodemailer";
 import { env } from "../env";
 
-export type OutgoingEmail = { to: string; subject: string; html: string; text: string; replyTo?: string };
+/** `from` overrides the transport's default sender for this message (SMTP only). */
+export type OutgoingEmail = { to: string; subject: string; html: string; text: string; replyTo?: string; from?: string };
 
 export interface MailTransport {
   name: string;
@@ -102,7 +103,7 @@ export function createSmtpTransport(c: SmtpConfig): MailTransport {
       });
       try {
         const info = await withDeadline(
-          t.sendMail({ from: c.from, ...msg }),
+          t.sendMail({ ...msg, from: msg.from || c.from }),
           deadline,
           () => new Error(`No reply from the mail server within ${deadline / 1000} s`),
         );

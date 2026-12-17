@@ -32,6 +32,8 @@ const schema = z.object({
   EMAIL_TRANSPORT: z.enum(["outbox", "smtp", "graph"]).default("outbox"),
   EMAIL_LIVE_SEND: bool,
   EMAIL_FROM: z.string().default("CAEDM News Desk <newsdesk@caedm.ca>"),
+  /** Sender of developer announcements (SMTP only; Graph always sends as GRAPH_SENDER). */
+  ANNOUNCEMENT_FROM: z.string().default("CAEDM News Desk <notifications@caedm.ca>"),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().optional(),
   SMTP_SECURE: bool,

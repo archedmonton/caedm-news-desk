@@ -65,7 +65,7 @@ export default async function NotificationsPage() {
 
       <NotificationPreferences
         action={updateNotificationsAction}
-        canHandleAccessRequests={can(me.role, "manage_staff")}
+        canHandleAccessRequests={can(session.role, "manage_staff")}
         initial={{
           notifyDigest: me.notifyDigest,
           digestTime: me.digestTime,
@@ -88,7 +88,7 @@ export default async function NotificationsPage() {
         }}
       />
 
-      {can(me.role, "manage_settings") ? (
+      {can(session.role, "manage_settings") ? (
         <p className="mt-6 flex items-center gap-2 text-sm text-muted">
           <SlidersHorizontal className="size-4" aria-hidden />
           Rules that apply to everyone, such as alert hours and limits, are in{" "}

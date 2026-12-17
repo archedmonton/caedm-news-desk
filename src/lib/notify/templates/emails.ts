@@ -418,3 +418,29 @@ ${emailButton(opts.resetUrl, "Choose a new password")}
   ].join("\n");
   return { subject, html, text };
 }
+
+/** Security notice to someone who has just been given developer access. */
+export function renderDeveloperAccess(opts: { name: string; grantedBy: string; when: number; appUrl: string; supportEmail: string }): RenderedEmail {
+  const subject = "You now have developer access to CAEDM News Desk";
+  const rows: [string, string][] = [
+    ["Account", opts.name],
+    ["Given by", opts.grantedBy],
+    ["When", `${formatDateTime(opts.when)} (Edmonton)`],
+  ];
+  const can = [
+    "Send announcement emails to staff.",
+    "Give developer access to someone else, or remove it.",
+    "View News Desk as a Manager or Member to check what they see.",
+    "Your account is now an administrator that other administrators can't demote, disable or delete.",
+  ];
+  const warning = `If you weren't expecting this, contact ${opts.supportEmail} straight away.`;
+  const html = emailLayout({
+    title: "Developer access",
+    preheader: subject,
+    kind: "account",
+    footerNote: "Security notices are always sent and can't be turned off.",
+    body: `<p style="margin:18px 0 0 0">${esc(opts.grantedBy)} has given you developer access to CAEDM News Desk. You'll find the new tools under <strong>Developer tools</strong> in the menu.</p>${detailRows(rows)}<p style="margin:0">With developer access you can:</p><ul style="margin:8px 0 16px 0;padding-left:20px">${can.map((c) => `<li style="margin:4px 0">${esc(c)}</li>`).join("")}</ul><p style="margin:0;font-weight:bold">${esc(warning)}</p>${emailButton(`${opts.appUrl}/developer`, "Open developer tools")}`,
+  });
+  const text = [subject, "", `${opts.grantedBy} has given you developer access to CAEDM News Desk.`, "", ...rows.map(([k, v]) => `${k}: ${v}`), "", "With developer access you can:", ...can.map((c) => `- ${c}`), "", warning, "", `${opts.appUrl}/developer`].join("\n");
+  return { subject, html, text };
+}

@@ -128,16 +128,16 @@ export default async function AccountPage() {
               <div>
                 <dt className="text-xs text-subtle">Role</dt>
                 <dd className="font-medium text-ink">
-                  {ROLE_LABELS[me.role]}
-                  {me.isDeveloper ? " · Developer" : ""}
+                  {ROLE_LABELS[session.role]}
+                  {session.viewingAs ? " (viewing as)" : me.isDeveloper ? " · Developer" : ""}
                 </dd>
-                <dd className="text-xs text-muted">{ROLE_DESCRIPTIONS[me.role]}</dd>
+                <dd className="text-xs text-muted">{ROLE_DESCRIPTIONS[session.role]}</dd>
               </div>
               <div>
                 <dt className="mb-1 text-xs text-subtle">You can</dt>
                 <dd>
                   <ul className="space-y-1">
-                    {CAPABILITIES.filter(([p]) => can(me.role, p)).map(([p, label]) => (
+                    {CAPABILITIES.filter(([p]) => can(session.role, p)).map(([p, label]) => (
                       <li key={p} className="flex items-start gap-1.5 text-[13px] text-ink">
                         <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-700" aria-hidden /> {label}
                       </li>

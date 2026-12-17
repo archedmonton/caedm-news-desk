@@ -67,7 +67,37 @@ are blocked on IT approval, as intended.
    data.
 5. Enable the CAEDM feed, then verify and activate further expansion sources (see `docs/SOURCES.md`).
 
-## Change request 2026-11-10: notifications, Overview and My account redesign (not yet pushed)
+## Change request 2026-11-13: developer tools, announcements, About and versions (version 1.1.0, ✅ pushed 2026-12-17)
+
+- **About** (`/about`, everyone): the current version, the build commit on Vercel, and the release history from
+  `src/lib/releases.ts`. The menu shows the version beside About. Earlier releases were reconstructed from git
+  history: 0.1.0 to 0.7.0, then 1.0.0 for the redesign (9149473).
+- **Developer tools** (`/developer`, developers only):
+  - **View as another role:** Administrator, Manager or Member, with a banner to return. It only ever lowers
+    access.
+  - **Announcements:** templates (*Welcome testers*, *What's new in 1.1.0*, blank), preview, a test to yourself,
+    and sending to everyone signed up, everyone invited, both, or chosen people.
+    - Sent from `notifications@caedm.ca` (`ANNOUNCEMENT_FROM`), with replies to the developer.
+    - History with delivery counts; an Outbox tab.
+  - **Developer access:** give it to a successor (password confirmation, security email) or remove it.
+    - The primary developer is still `DEVELOPER_EMAIL`.
+    - Handover steps are on the page and in `docs/DEPLOYMENT.md`.
+- **Email reliability:** while anyone is signed in, an email nobody picked up (such as an invitation stuck as
+  *pending*) is sent by the next live refresh, within minutes. Before, it waited for sources to be due or the
+  8 AM run.
+- **Migration `0006_announcements`:** additive, one table.
+- **My account and Notifications** read the role in effect, so view-as shows a Manager's or Member's capabilities.
+- **Cleanup:** removed generated folders (screenshots, test reports, build output, the e2e database) and the
+  one-off redesign screenshot spec. The test suite itself is kept.
+- **Collector timing fix (2026-12-17):** a check's duration is now measured with the real clock even when the
+  start time is injected. Tests that pinned the date started failing once that date was more than 24 days in the
+  past, because the duration no longer fit the `duration_ms` column. Production behaviour is unchanged.
+- **Tests:**
+  - `tests/unit/{releases,announcement-template}.test.ts`, `tests/integration/developer.test.ts`;
+  - an SMTP per-message sender test;
+  - `tests/e2e/developer.spec.ts`.
+
+## Change request 2026-11-10: notifications, Overview and My account redesign (✅ pushed 9149473)
 
 - **Notifications & alerts** holds only the signed-in person's choices:
   - **Daily brief:** on/off, time, days of the week, and topics (six, combinable).
@@ -104,12 +134,12 @@ are blocked on IT approval, as intended.
   - `tests/unit/topics-health.test.ts`;
   - `tests/integration/{preferences,avatars,avatar-storage}.test.ts`, the last against a local fake Storage server;
   - `tests/e2e/{notifications,profile}.spec.ts`;
-  - screenshots from `tests/previews/ui-review.spec.ts` in `artifacts/ui-review/`.
+  - screenshots in `artifacts/ui-review/` (the one-off spec that captured them was removed in 1.1.0).
 - **SMTP check, 2026-11-12 (no email sent):** from inside the CAEDM network, `s10ex2.network.caedm.ca:587` accepted
   STARTTLS and the login. `64.141.20.79:587` timed out from inside, which doesn't settle whether Vercel can reach it;
   rerun `npm run check:prod` from an outside network.
 
-## Change request 2026-11-05 (2): self-service password reset (not yet pushed)
+## Change request 2026-11-05 (2): self-service password reset (✅ pushed 19f032f)
 
 - **Forgot your password?** on sign-in leads to `/forgot-password`. The emailed link opens `/reset-password/[token]`,
   which explains when a link is invalid, expired, already used or replaced.

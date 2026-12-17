@@ -133,6 +133,9 @@ export async function checkSource(
 ): Promise<CheckResult> {
   const db = opts.db ?? getDb();
   const startedAt = opts.now ?? Date.now();
+  // Elapsed time comes from the real clock, so an injected `now` (tests, replays) can't produce a bogus duration.
+  const t0 = Date.now();
+  const finishedAt = () => startedAt + (Date.now() - t0);
   const log = opts.log ?? (() => {});
   const settings = await getSettings(db);
   const source = await first(db.select().from(sources).where(eq(sources.id, sourceId)));
@@ -170,17 +173,17 @@ export async function checkSource(
       }
     });
     result.itemsNew = result.newStoryIds.length;
-    const finishedAt = Date.now();
+    const doneAt = finishedAt();
     await db
       .update(sources)
       .set({
         lastCheckedAt: startedAt,
-        lastSuccessAt: finishedAt,
+        lastSuccessAt: doneAt,
         lastArticleAt: latestArticle || source.lastArticleAt,
         consecutiveFailures: 0,
         lastError: out.warnings.length && !out.items.length ? out.warnings[0] : null,
         nextCheckAt: startedAt + intervalMin * 60_000,
-        updatedAt: finishedAt,
+        updatedAt: doneAt,
       })
       .where(eq(sources.id, source.id));
     log(`[collect] ${source.slug}: ${result.itemsFound} found, ${result.itemsNew} new${baseline ? " (baseline)" : ""}`);
@@ -198,22 +201,22 @@ export async function checkSource(
         consecutiveFailures: failures,
         lastError: err.message.slice(0, 500),
         nextCheckAt: startedAt + backoff * 60_000,
-        updatedAt: Date.now(),
+        updatedAt: finishedAt(),
       })
       .where(eq(sources.id, source.id));
     log(`[collect] ${source.slug}: ERROR ${err.message} (failure #${failures}, retry in ${backoff} min)`);
   }
 
-  const finishedAt = Date.now();
+  const endedAt = finishedAt();
   await db.insert(sourceCheckLogs).values({
     sourceId: source.id,
     startedAt,
-    finishedAt,
+    finishedAt: endedAt,
     status: result.status,
     httpStatus,
     itemsFound: result.itemsFound,
     itemsNew: result.itemsNew,
-    durationMs: finishedAt - startedAt,
+    durationMs: endedAt - startedAt,
     error: result.error ?? (result.warnings.length ? `Warnings: ${result.warnings.slice(0, 3).join(" | ")}` : null),
     trigger: opts.trigger ?? "schedule",
   });
